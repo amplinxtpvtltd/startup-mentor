@@ -1,0 +1,30 @@
+/*
+ * Input look used only on the Profile edit page (smaller corners and a taller box than the
+ * sign-up fields), as in the prototype. Inputs and selects are 44px tall.
+ */
+.field {
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 14px;
+  line-height: 20px;
+  color: #0d1c2f;
+}
+.field:focus {
+  outline: none;
+  border-color: #0d468d;
+  box-shadow: 0 0 0 1px #0d468d;
+}
+.field[aria-invalid="true"] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px #dc2626;
+}
+select.field {
+  height: 44px;
+  cursor: pointer;
+}
+input.field {
+  height: 44px;
+}

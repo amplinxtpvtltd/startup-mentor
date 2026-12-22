@@ -1,0 +1,205 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { useOpenNotifications } from "@/components/portal/portal-ui";
+import { daysUntilIst, formatDayDate, formatDayMonth, formatDayOfMonth, formatMonthShort, formatWeekdayShort } from "@/lib/datetime";
+import { startupRoutes } from "@/lib/portal/routes";
+import { usePortalSession, useStartupSession } from "@/lib/portal/session-context";
+import { confirmPrimaryRoundAttendance, type ReviewDashboard as ReviewData } from "@/lib/startup/dashboard";
+import { useStoredValue } from "@/lib/useStoredValue";
+// PROTOTYPE ONLY – remove before release: the demo remembers the confirmation in this browser.
+import { ATTENDANCE_CONFIRMED_KEY } from "@/demo/startup/dashboardDemo";
+import { StatusTracker, type TrackerStage } from "./StatusTracker";
+import { NotificationsCard } from "./NotificationsCard";
+
+/** The six stages in order. The current one (index 2) is "Under review". */
+const CURRENT_STAGE = 2;
+
+/**
+ * Dashboard while the application is being reviewed (Startup PRD S-09, access
+ * state UNDER_REVIEW): greeting, status tracker, "next action" (confirm
+ * attendance for the Primary Round), latest notifications, upcoming round and
+ * a teaser of what unlocks after onboarding.
+ *
+ * Relative texts ("In 3 days") are worked out from `data.preparedAt` (the time the
+ * server prepared the data), so they are the same on the server and in the browser.
+ */
+export function ReviewDashboard({ data }: { data: ReviewData }) {
+  const { user } = useStartupSession();
+  const openNotifications = useOpenNotifications();
+  const { notifications } = usePortalSession();
+
+  // Confirmed = the server says so, or (demo only) this browser remembers it.
+  const confirmedInBrowser = useStoredValue<boolean>(ATTENDANCE_CONFIRMED_KEY, false); // PROTOTYPE ONLY – remove before release
+  const [confirming, setConfirming] = useState(false);
+  const confirmed = data.attendanceConfirmed || confirmedInBrowser;
+
+  async function handleConfirm() {
+    setConfirming(true);
+    try {
+      await confirmPrimaryRoundAttendance();
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  const stages: TrackerStage[] = [
+    { label: "Registered", note: formatDayMonth(data.registered) },
+    { label: "Submitted", note: formatDayMonth(data.submitted) },
+    { label: "Under review", note: "Current" },
+    { label: "Shortlisted" },
+    { label: "Decision" },
+    { label: "Onboarded" },
+  ];
+
+  // "In 3 days" badge on the next action.
+  const daysLeft = Math.max(0, daysUntilIst(data.round, data.preparedAt));
+  const dueText = daysLeft === 0 ? "Today" : daysLeft === 1 ? "Tomorrow" : `In ${daysLeft} days`;
+
+  return (
+    <>
+      {/* 1. Greeting */}
+      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-headline-md sm:text-headline-lg text-text-heading">Hi {user.firstName}, welcome back</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="text-title text-text-heading">{user.startupName}</span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-warning-container text-status-warning text-label-sm">
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-status-warning" />
+              Under review
+            </span>
+          </div>
+        </div>
+        <p className="text-body-sm text-text-caption">
+          Reference ID <span className="text-label-md text-primary select-all">{data.refId}</span>
+        </p>
+      </section>
+
+      {/* 2. Status tracker */}
+      <section className="bg-surface-card rounded-xl border border-border-subtle shadow-sm p-4 sm:p-6" aria-labelledby="status-h">
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <h2 id="status-h" className="text-title sm:text-headline-sm text-text-heading">
+            Application status
+          </h2>
+          <Link href={`${startupRoutes.application}#track`} className="text-label-md text-primary-container hover:underline shrink-0">
+            View details
+          </Link>
+        </div>
+        <StatusTracker stages={stages} current={CURRENT_STAGE} />
+        <p className="mt-5 flex items-start gap-2 p-3 rounded-lg bg-surface-container-low text-body-sm text-on-surface-variant">
+          <Icon name="info" size={18} className="text-primary-container shrink-0" />
+          AmpliNxt is reviewing your application. You&apos;ll be told here and by email when your status changes.
+        </p>
+      </section>
+
+      {/* 3. Next action */}
+      <section className="relative bg-surface-card rounded-xl border border-border-subtle shadow-sm p-4 sm:p-6 overflow-hidden" aria-labelledby="action-h">
+        <span aria-hidden="true" className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary-container" />
+        <div className="pl-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0">
+            <span className="hidden sm:flex w-12 h-12 rounded-full bg-surface-container text-primary-container items-center justify-center shrink-0">
+              <Icon name="calendar_month" size={24} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-label-sm uppercase tracking-wider text-primary-container">Next action</span>
+                {!confirmed && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-container text-status-warning text-label-sm">
+                    <Icon name="schedule" size={13} />
+                    {dueText}
+                  </span>
+                )}
+              </div>
+              <h3 id="action-h" className="mt-1 text-title sm:text-headline-sm text-text-heading">
+                Confirm attendance for Primary Round
+              </h3>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-body-md text-text-caption">
+                <span className="inline-flex items-center gap-1 text-on-surface">
+                  <Icon name="event" size={16} className="text-primary-container" />
+                  {formatDayDate(data.round)}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Icon name="schedule" size={16} className="text-outline" />
+                  11:00 AM IST
+                </span>
+                <span className="inline-flex items-center gap-1 text-secondary">
+                  <Icon name="videocam" size={16} />
+                  Online
+                </span>
+              </div>
+              {confirmed && (
+                <p className="mt-2 text-body-sm text-status-success">
+                  Attendance confirmed. The Join link opens 15 minutes before the start, under Application &amp; Selection.
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={confirmed || confirming}
+            className={`w-full lg:w-auto h-11 px-6 rounded-lg text-on-primary text-label-md flex items-center justify-center gap-2 shadow-sm transition-colors shrink-0 ${
+              confirmed ? "bg-status-success cursor-default" : "bg-primary-container hover:bg-primary-hover disabled:opacity-60"
+            }`}
+          >
+            <Icon name={confirmed ? "check_circle" : "how_to_reg"} size={18} />
+            {confirmed ? "Attendance confirmed" : "Confirm attendance"}
+          </button>
+        </div>
+      </section>
+
+      {/* 4. Cards row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        {/* Notifications (latest 5). Hidden on phones: phones use the header bell instead. */}
+        <NotificationsCard notifications={notifications.slice(0, 5)} onViewAll={openNotifications} />
+
+        {/* Upcoming sessions */}
+        <section className="bg-surface-card rounded-xl border border-border-subtle shadow-sm p-4 sm:p-5 flex flex-col" aria-labelledby="events-h">
+          <h2 id="events-h" className="text-title text-text-heading mb-3">
+            Upcoming sessions
+          </h2>
+          <Link href={`${startupRoutes.application}#rounds`} className="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors">
+            <span aria-hidden="true" className="flex flex-col items-center justify-center w-12 h-12 rounded-lg bg-primary-container text-on-primary shrink-0">
+              <span className="text-label-sm uppercase leading-none">{formatMonthShort(data.round)}</span>
+              <span className="text-headline-sm leading-tight">{formatDayOfMonth(data.round)}</span>
+            </span>
+            <span className="min-w-0">
+              <span className="block text-label-md text-text-heading">Primary Round</span>
+              <span className="block text-body-sm text-text-caption mt-0.5">{formatWeekdayShort(data.round)}, 11:00 AM IST · Online</span>
+              <span className="block text-body-sm text-text-caption mt-0.5">Selection round</span>
+            </span>
+          </Link>
+          <p className="mt-3 text-body-sm text-text-caption">Boot camp and mentoring sessions will show here after onboarding.</p>
+        </section>
+
+        {/* Locked feature teaser (before onboarding) */}
+        <section className="bg-surface-container-low rounded-xl border border-border-subtle p-4 sm:p-5 flex flex-col md:col-span-2 lg:col-span-1" aria-labelledby="locked-h">
+          <div className="flex items-center gap-3 mb-3">
+            <span className="w-10 h-10 rounded-full bg-surface-card text-primary-container flex items-center justify-center shadow-sm shrink-0">
+              <Icon name="lock" size={24} />
+            </span>
+            <h2 id="locked-h" className="text-title text-text-heading">
+              Unlocks after onboarding
+            </h2>
+          </div>
+          <p className="text-body-sm text-text-caption mb-3">Selected startups get these once onboarding is complete.</p>
+          <ul className="flex flex-col gap-2">
+            {[
+              { icon: "school", label: "Boot Camp" },
+              { icon: "supervisor_account", label: "Mentors" },
+              { icon: "handshake", label: "Investor Connect" },
+            ].map((item) => (
+              <li key={item.label} className="flex items-center gap-2.5 px-3 h-10 rounded-lg bg-surface-card text-body-md text-on-surface-variant">
+                <Icon name={item.icon} size={18} className="text-outline" />
+                <span className="flex-1">{item.label}</span>
+                <Icon name="lock" size={16} className="text-outline-variant" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,17 @@
+/* Brief blue glow on a session card when the calendar jumps to it. */
+.flash {
+  animation: flash 1.6s ease-out;
+}
+@keyframes flash {
+  from {
+    box-shadow: 0 0 0 3px rgba(13, 70, 141, 0.45);
+  }
+  to {
+    box-shadow: 0 0 0 3px rgba(13, 70, 141, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
+}

@@ -1,0 +1,16 @@
+# Dependencies and build output
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Secrets: never commit real values. Only .env.example (names only) is allowed.
+.env
+.env.*
+!.env.example
+
+# Logs and editor files
+npm-debug.log*
+.DS_Store
+.vscode/

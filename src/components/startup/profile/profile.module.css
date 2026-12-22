@@ -1,0 +1,31 @@
+/*
+ * Print styles of the one-page startup profile ("Download PDF" opens the browser's
+ * print dialog, where "Save as PDF" makes the file). Only the profile card prints,
+ * on white, A4, scaled to fit one page.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #e2e8f0 !important;
+    zoom: 0.8;
+  }
+  .card * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .avoidBreak {
+    break-inside: avoid;
+  }
+  /* Two columns even on a narrow print width */
+  .twoCol {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .oneCol {
+    grid-template-columns: 1fr !important;
+  }
+}

@@ -1,0 +1,84 @@
+/*
+ * Styles of registration step 3 that depend on a checkbox or radio being ticked
+ * (the prototype used :has()). The real inputs are hidden but stay reachable by keyboard.
+ */
+
+/* Domain chips (checkboxes) */
+.chip {
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #434751;
+}
+.chip:hover {
+  background: #eff4ff;
+}
+/* Higher specificity than Google's icon stylesheet, which sets display on every icon. */
+.chip .chipCheck {
+  display: none;
+}
+.chip:has(input:checked) {
+  background: #0d468d;
+  border-color: #0d468d;
+  color: #fff;
+}
+.chip:has(input:checked) .chipAdd {
+  display: none;
+}
+.chip:has(input:checked) .chipCheck {
+  display: inline;
+}
+.chip:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px rgba(13, 70, 141, 0.25);
+}
+
+/* Stage cards (radios) */
+.stage {
+  border: 1px solid #e2e8f0;
+  background: #fff;
+}
+.stage:hover {
+  background: #f8f9ff;
+}
+.stageIcon {
+  background: #eff4ff;
+  color: #0d468d;
+}
+.stageDot {
+  border: 2px solid #c3c6d2;
+}
+.stage:has(input:checked) {
+  border-color: #0d468d;
+  background: #eff4ff;
+  box-shadow: 0 0 0 1px #0d468d;
+}
+.stage:has(input:checked) .stageIcon {
+  background: #0d468d;
+  color: #fff;
+}
+.stage:has(input:checked) .stageDot {
+  border-color: #0d468d;
+  background: #0d468d;
+  box-shadow: inset 0 0 0 3px #fff;
+}
+.stage:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px rgba(13, 70, 141, 0.25);
+}
+
+/* Phones: the stage cards are folded behind one select-style button and open inline. From 640px up they always show. */
+@media (max-width: 639px) {
+  .stageCards:not(.open) {
+    display: none;
+  }
+}
+.toggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+.toggle[data-invalid="true"] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px #dc2626;
+}
+.groupInvalid {
+  outline: 1px solid #dc2626;
+  outline-offset: 6px;
+  border-radius: 0.75rem;
+}
