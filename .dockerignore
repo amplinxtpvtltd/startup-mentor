@@ -1,0 +1,22 @@
+# Files Docker must NOT copy into the build. Keeps the image small and, more
+# importantly, keeps secrets out of it.
+
+# Secrets and local settings (never ship these)
+.env
+.env.*
+!.env.example
+
+# Packages and build output are recreated inside the image
+node_modules
+.next
+out
+*.tsbuildinfo
+
+# Git history and editor files
+.git
+.gitignore
+.vscode
+
+# Local test and log files
+npm-debug.log*
+.DS_Store
