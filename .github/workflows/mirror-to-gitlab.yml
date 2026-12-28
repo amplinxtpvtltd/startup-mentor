@@ -1,0 +1,63 @@
+# ---------------------------------------------------------------------------
+# Mirror to GitLab
+# Copies every push on GitHub `main` to GitLab, which then runs the CI/CD
+# pipeline (build, scans, deploy to the VM).
+# Why: GitLab's own pull mirror needs a paid plan; this does the same for free.
+#
+# Needs (GitHub → Settings → Secrets and variables → Actions):
+#   secret   GITLAB_SSH_KEY  private half of the GitLab deploy key (write access)
+#   variable GITLAB_REPO     git@gitlab.com:startup_mentors/mentor-startup.git
+# GitHub is the only source of code: do not commit directly in GitLab.
+# ---------------------------------------------------------------------------
+name: Mirror to GitLab
+
+on:
+  push:
+    branches: [main]
+
+# Least privilege: the job only reads this repo.
+permissions:
+  contents: read
+
+# Run one mirror at a time so two quick pushes cannot race each other.
+concurrency:
+  group: mirror-to-gitlab
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Full history so GitLab accepts the push; do not keep the GitHub token on the runner.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Push to GitLab
+        env:
+          GITLAB_SSH_KEY: ${{ secrets.GITLAB_SSH_KEY }}
+          GITLAB_REPO: ${{ vars.GITLAB_REPO }}
+        run: |
+          set -euo pipefail
+          # Stop early with a clear message if a setting is missing.
+          if [ -z "${GITLAB_SSH_KEY}" ] || [ -z "${GITLAB_REPO}" ]; then
+            echo "::error::GITLAB_SSH_KEY secret or GITLAB_REPO variable is not set"
+            exit 1
+          fi
+
+          # Write the deploy key to a private file only this job can read.
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${GITLAB_SSH_KEY}" > ~/.ssh/gitlab
+          chmod 600 ~/.ssh/gitlab
+
+          # Trust gitlab.com's host key (compare with GitLab's published SSH fingerprints).
+          ssh-keyscan -t ed25519 gitlab.com >> ~/.ssh/known_hosts
+
+          # No --force: if GitLab has commits GitHub lacks, fail instead of overwriting them.
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/gitlab -o IdentitiesOnly=yes" \
+            git push "${GITLAB_REPO}" HEAD:refs/heads/main
+
+          # Remove the key from the runner.
+          rm -f ~/.ssh/gitlab
