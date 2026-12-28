@@ -14,12 +14,14 @@
 # (tick "Protect variable"; never put values in this file):
 #   NEXT_PUBLIC_SUPABASE_URL              browser-safe, written into the build
 #   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY  browser-safe, written into the build
+#   SUPABASE_DB_PASSWORD                  database password for the migrate job (Masked and hidden)
 # The secret key (SUPABASE_SECRET_KEY) is not passed yet because the app does
 # not use it yet. When it does, pass it at run time with -e, never at build.
 # ---------------------------------------------------------------------------
 
 stages:
   - check
+  - migrate
   - deploy
 
 variables:
@@ -29,6 +31,8 @@ variables:
   # Change to 127.0.0.1 once the HTTPS reverse proxy is in front (System Design §2.1).
   APP_BIND: "0.0.0.0"
   NODE_IMAGE: node:22.14.0-alpine3.21       # same pinned Node as the Dockerfile
+  DB_CONTAINER: supabase-db                 # the VM's Supabase Postgres container
+  DB_BACKUP: "false"                        # "true" = pg_dump the database before migrating
 
 # Run pipelines only for the default branch (main). Other branches do nothing.
 workflow:
@@ -48,7 +52,75 @@ check:
       "$NODE_IMAGE"
       sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck"
 
-# 2. Build and replace the container. resource_group = only one deploy at a time.
+# 2. Apply new SQL files from supabase/migrations to the VM's Supabase database.
+#    - Applied files are recorded in supabase_migrations.schema_migrations (the same
+#      table the Supabase CLI uses), so each file runs only once.
+#    - Backup before migrating is OFF (decided 28 Dec 2026). Set DB_BACKUP to "true"
+#      (variables below) to dump the whole database on the VM first.
+#    - Each file runs in ONE transaction together with its "applied" record: if any
+#      statement fails, that file is rolled back and the pipeline stops (no deploy).
+#    Runs psql / pg_dump INSIDE the supabase-db container (no database port is opened).
+#    Migrations run as "postgres" (the owner Supabase expects for app objects);
+#    the backup runs as "supabase_admin" so it can read every schema.
+#    Variable (GitLab → Settings → CI/CD → Variables, Protected, Masked and hidden):
+#      SUPABASE_DB_PASSWORD  POSTGRES_PASSWORD from the VM's supabase .env
+#    The password is passed as an environment variable, never on the command line.
+migrate:
+  stage: migrate
+  tags: [vm]
+  resource_group: vm-supabase-db
+  script:
+    - |
+      set -eu
+      : "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD in GitLab CI/CD variables}"
+      export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+
+      # "-e PGPASSWORD" (no value) copies it from this shell, so it is not shown in "ps".
+      db_exec() { docker exec -i -e PGPASSWORD "$DB_CONTAINER" "$@"; }
+      psql_run() { db_exec psql -h 127.0.0.1 -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+      # Tracking table (same shape as the Supabase CLI's).
+      psql_run -c "create schema if not exists supabase_migrations;
+        create table if not exists supabase_migrations.schema_migrations
+          (version text primary key, statements text[], name text);"
+      APPLIED=$(psql_run -At -c "select version from supabase_migrations.schema_migrations")
+
+      # Find files not applied yet. Names must look like 20261224100000_some_name.sql
+      # (checked, because the name is written into SQL below).
+      PENDING=""
+      for f in $(ls supabase/migrations/*.sql 2>/dev/null | sort); do
+        base=$(basename "$f")
+        echo "$base" | grep -Eq '^[0-9]{14}_[a-z0-9_]+\.sql$' || { echo "Bad migration file name: $base"; exit 1; }
+        version=${base%%_*}
+        echo "$APPLIED" | grep -qx "$version" || PENDING="$PENDING $f"
+      done
+      if [ -z "$PENDING" ]; then echo "Database is up to date - nothing to apply"; exit 0; fi
+
+      # Optional backup (DB_BACKUP=true). Kept in the runner's home (owner-only), newest 10.
+      BACKUP="none"
+      if [ "$DB_BACKUP" = "true" ]; then
+      BACKUP_DIR="$HOME/db-backups"
+      mkdir -p "$BACKUP_DIR" && chmod 700 "$BACKUP_DIR"
+      BACKUP="$BACKUP_DIR/before-$CI_COMMIT_SHORT_SHA-$(date +%Y%m%d%H%M%S).dump"
+      db_exec pg_dump -h 127.0.0.1 -U supabase_admin -d postgres -Fc > "$BACKUP"
+      [ -s "$BACKUP" ] || { echo "Backup is empty - stopping"; rm -f "$BACKUP"; exit 1; }
+      chmod 600 "$BACKUP"
+      echo "Backup saved: $BACKUP"
+      ls -1t "$BACKUP_DIR"/*.dump | tail -n +11 | xargs -r rm -f
+      else
+        echo "No backup taken (DB_BACKUP is not true)"
+      fi
+
+      # Apply each pending file in its own transaction, together with its record.
+      for f in $PENDING; do
+        base=$(basename "$f"); version=${base%%_*}; name=${base#*_}; name=${name%.sql}
+        echo "Applying $base"
+        { cat "$f"; printf '\ninsert into supabase_migrations.schema_migrations (version, name) values (%s, %s);\n' "'$version'" "'$name'"; } \
+          | psql_run --single-transaction -f -
+      done
+      echo "Migrations applied. Backup: $BACKUP"
+
+# 3. Build and replace the container. resource_group = only one deploy at a time.
 deploy:
   stage: deploy
   tags: [vm]
