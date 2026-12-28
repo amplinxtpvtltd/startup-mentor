@@ -71,6 +71,20 @@ deploy:
         --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" \
         -t "$IMAGE" .
 
+      # Rollback: show the new container's last logs, remove it, and bring the
+      # previous one back. Used when the new one fails to start or to become healthy.
+      rollback() {
+        echo "Deploy failed ($1) - rolling back"
+        docker logs --tail 50 "$APP_NAME" 2>/dev/null || true
+        docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
+        if docker container inspect "$APP_NAME-previous" >/dev/null 2>&1; then
+          docker rename "$APP_NAME-previous" "$APP_NAME"
+          docker start "$APP_NAME" >/dev/null
+          echo "Previous version restored"
+        fi
+        exit 1
+      }
+
       # Keep the running container as "-previous" so we can roll back to it.
       docker rm -f "$APP_NAME-previous" >/dev/null 2>&1 || true
       if docker container inspect "$APP_NAME" >/dev/null 2>&1; then
@@ -79,13 +93,13 @@ deploy:
       fi
 
       # Start the new container: auto-restart, memory/CPU limits for the shared
-      # 8 GB VM, no extra Linux privileges.
+      # 8 GB VM, no extra Linux privileges. If it cannot start (e.g. port in use), roll back.
       docker run -d --name "$APP_NAME" \
         --restart unless-stopped \
         -p "$APP_BIND:$APP_PORT:3000" \
         --memory 768m --cpus 1 \
         --cap-drop ALL --security-opt no-new-privileges \
-        "$IMAGE" >/dev/null
+        "$IMAGE" >/dev/null || rollback "container did not start"
 
       # Wait up to ~3 minutes for the Dockerfile health check to report "healthy".
       STATUS=starting
@@ -95,18 +109,8 @@ deploy:
         sleep 5
       done
 
-      # Not healthy → show its last logs, remove it, and bring the previous one back.
-      if [ "$STATUS" != healthy ]; then
-        echo "New container is $STATUS - rolling back"
-        docker logs --tail 50 "$APP_NAME" || true
-        docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
-        if docker container inspect "$APP_NAME-previous" >/dev/null 2>&1; then
-          docker rename "$APP_NAME-previous" "$APP_NAME"
-          docker start "$APP_NAME" >/dev/null
-          echo "Previous version restored"
-        fi
-        exit 1
-      fi
+      # Not healthy → roll back.
+      [ "$STATUS" = healthy ] || rollback "container is $STATUS"
 
       # Healthy → remove the old container and keep only the 3 newest images
       # (older ones are deleted to save disk; redeploy an old commit to roll back further).
