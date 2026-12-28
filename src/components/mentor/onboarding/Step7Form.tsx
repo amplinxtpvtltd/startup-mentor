@@ -2,17 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { BIO_MAX, BIO_MIN, onboardingStepHref, saveOnboardingDraft, submitOnboarding, type MentorStep1Draft, type MentorStep2Draft, type MentorStep3Draft, type MentorStep7Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
+import { BIO_MAX, BIO_MIN, getSignedCopyUrl, onboardingStepHref, saveOnboardingDraft, submitOnboarding, type MentorStep7Draft, type OnboardingAccount, type OnboardingAnswers } from "@/lib/mentor/onboarding";
 import { DOMAINS, EXPERIENCE, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { readStored } from "@/lib/storage";
 import { useAutosave } from "@/lib/useAutosave";
 import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: each step's demo values are used when nothing was typed, plus a placeholder preview PDF.
-import { buildDemoPdf } from "@/demo/downloadPdf";
-import { DEMO_STEP1, DEMO_STEP2, DEMO_STEP3, DEMO_STEP7, onboardingKey } from "@/demo/mentor/onboardingDemo";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
 const TITLE = "Upload & submit";
@@ -29,13 +25,8 @@ const saveStep7 = (data: MentorStep7Draft) => saveOnboardingDraft("step7", data)
 const fmtSize = (bytes: number) => (bytes >= 1048576 ? `${Math.round(bytes / 104857.6) / 10} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 const blank = (value: unknown) => value == null || String(value).trim() === "";
 
-/** What the earlier steps saved (each falls back to its demo answers, so this page reads correctly even if a step was never opened). */
-interface Answers {
-  step1: MentorStep1Draft;
-  step2: MentorStep2Draft;
-  step3: MentorStep3Draft;
-  step5: { downloaded: { nda: boolean; moa: boolean }; signed: boolean };
-}
+/** What the earlier steps saved (sent by the server). */
+type Answers = Pick<OnboardingAnswers, "step1" | "step2" | "step3" | "step5">;
 
 interface Problem {
   step: number;
@@ -67,7 +58,7 @@ const GoLink = ({ step }: { step: number }) => (
 );
 
 /** Step 6 of the Mentor onboarding: Upload the signed copies, review, and submit for approval (Mentor PRD M-14). */
-export function Step7Form({ account, demoErrors }: { account: OnboardingAccount; demoErrors: boolean }) {
+export function Step7Form({ account, answers }: { account: OnboardingAccount; answers: OnboardingAnswers }) {
   const mounted = useMounted();
   if (!mounted) {
     return (
@@ -76,25 +67,19 @@ export function Step7Form({ account, demoErrors }: { account: OnboardingAccount;
       </MentorWizardFrame>
     );
   }
-  return <Step7Editor account={account} demoErrors={demoErrors} />;
+  return <Step7Editor account={account} answers={answers} />;
 }
 
-function Step7Editor({ account, demoErrors }: { account: OnboardingAccount; demoErrors: boolean }) {
+function Step7Editor({ account, answers }: { account: OnboardingAccount; answers: OnboardingAnswers }) {
   const router = useRouter();
-  const [answers] = useState<Answers>(() => {
-    const step2 = readStored<MentorStep2Draft>(onboardingKey("step2"), { ...DEMO_STEP2, organisation: account.organisation });
-    return {
-      step1: readStored<MentorStep1Draft>(onboardingKey("step1"), { ...DEMO_STEP1, fullName: account.fullName }),
-      // PROTOTYPE ONLY – remove before release: screen 14a also shows a too-short bio (step 2).
-      step2: demoErrors ? { ...step2, bio: "Precast expert." } : step2,
-      step3: readStored<MentorStep3Draft>(onboardingKey("step3"), DEMO_STEP3),
-      step5: readStored<Answers["step5"]>(onboardingKey("step5"), { downloaded: { nda: true, moa: true }, signed: true }),
-    };
-  });
-  const [uploads, setUploads] = useState<MentorStep7Draft>(() => (demoErrors ? { nda: DEMO_STEP7.nda, moa: null } : readStored<MentorStep7Draft | null>(onboardingKey("step7"), null) ?? DEMO_STEP7));
-  // A rejected file per document (screen 14a: a .docx was picked for the MoA).
-  const [rejected, setRejected] = useState<Partial<Record<DocId, { name: string; message: string }>>>(() => (demoErrors ? { moa: { name: "moa-scan.docx", message: "File must be a PDF up to 10 MB." } } : {}));
-  const [tried, setTried] = useState(demoErrors);
+  // The uploads start from what the server has; a newly picked file replaces its entry.
+  const [uploads, setUploads] = useState<MentorStep7Draft>(answers.step7);
+  // A rejected file per document (for example a .docx picked instead of a PDF).
+  const [rejected, setRejected] = useState<Partial<Record<DocId, { name: string; message: string }>>>({});
+  // Which document's preview could not be opened, and whether the last submit failed.
+  const [previewFailed, setPreviewFailed] = useState<DocId | null>(null);
+  const [submitFailed, setSubmitFailed] = useState(false);
+  const [tried, setTried] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const files = useRef<Partial<Record<DocId, File>>>({});
   const summary = useRef<HTMLDivElement>(null);
@@ -104,12 +89,6 @@ function Step7Editor({ account, demoErrors }: { account: OnboardingAccount; demo
   const items = results.flatMap((r) => r.problems.map((text) => ({ step: r.step, text })));
   const attention = items.length;
   const errorSteps = tried ? [...new Set(items.map((i) => i.step))] : undefined;
-
-  // Focus the error summary when it first appears (a failed submit).
-  useEffect(() => {
-    if (!demoErrors) return;
-    summary.current?.focus({ preventScroll: true });
-  }, [demoErrors]);
 
   /** Checks a picked file: PDF only (type or ".pdf" name) and up to 10 MB. The server checks again (type sniffing and a virus scan). */
   function acceptFile(doc: (typeof DOCS)[number], file: File) {
@@ -123,12 +102,21 @@ function Step7Editor({ account, demoErrors }: { account: OnboardingAccount; demo
     setUploads((u) => ({ ...u, [doc.id]: { name: file.name, size: file.size } }));
   }
 
-  /** Preview: opens the chosen file in a new tab; a demo upload (no real file) shows a placeholder PDF. */
-  function preview(doc: (typeof DOCS)[number]) {
-    const blob = files.current[doc.id] ?? buildDemoPdf(doc.label, "Demo preview - AECO Collective prototype. No real file is stored."); // PROTOTYPE ONLY – remove before release (fallback)
-    const url = URL.createObjectURL(blob);
-    window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  /** Preview: opens a file picked in this session from the browser, or an uploaded one through a short-lived signed link. */
+  async function preview(doc: (typeof DOCS)[number]) {
+    setPreviewFailed(null);
+    const local = files.current[doc.id];
+    if (local) {
+      const url = URL.createObjectURL(local);
+      window.open(url, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      return;
+    }
+    try {
+      window.open(await getSignedCopyUrl(doc.id), "_blank", "noopener");
+    } catch {
+      setPreviewFailed(doc.id); // no link: say so under the document instead of failing silently
+    }
   }
 
   async function handleSubmit() {
@@ -141,8 +129,15 @@ function Step7Editor({ account, demoErrors }: { account: OnboardingAccount; demo
       return;
     }
     setSubmitting(true);
-    await submitOnboarding();
-    setTimeout(() => router.push(mentorRoutes.approvalStatus), 800);
+    setSubmitFailed(false);
+    try {
+      await submitOnboarding();
+      router.push(mentorRoutes.approvalStatus);
+    } catch {
+      // The server did not accept it: stay on this page and show a message with the button ready to try again.
+      setSubmitFailed(true);
+      setSubmitting(false);
+    }
   }
 
   const { step1: s1, step2: s2, step3: s3 } = answers;
@@ -189,8 +184,16 @@ function Step7Editor({ account, demoErrors }: { account: OnboardingAccount; demo
         </div>
     ) : null;
 
+  // Shown when the server did not accept the submit.
+  const submitError = submitFailed ? (
+    <div role="alert" className="p-4 rounded-xl bg-error-container/60 flex items-center gap-2.5">
+      <Icon name="error" size={20} filled className="text-status-error shrink-0" />
+      <p className="text-label-md text-status-error">Couldn&apos;t submit your onboarding. Check your connection and try again.</p>
+    </div>
+  ) : null;
+
   return (
-    <MentorWizardFrame step={6} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} bare wide errorSteps={errorSteps} backHref={onboardingStepHref(5)} nextContent={submitContent} nextBusy={submitting} onNext={handleSubmit} above={summaryBox}>
+    <MentorWizardFrame step={6} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} bare wide errorSteps={errorSteps} backHref={onboardingStepHref(5)} nextContent={submitContent} nextBusy={submitting} onNext={handleSubmit} above={<>{summaryBox}{submitError}</>}>
       {/* Uploads + review (8 columns) and the submit checklist (4 columns); stacked on phones */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-5">
@@ -201,7 +204,7 @@ function Step7Editor({ account, demoErrors }: { account: OnboardingAccount; demo
             <p className="text-body-sm text-text-caption mt-0.5 mb-4">PDF only, up to 10 MB each.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {DOCS.map((doc) => (
-                <UploadCard key={doc.id} doc={doc} uploaded={uploads[doc.id]} rejected={rejected[doc.id]} onPick={(file) => acceptFile(doc, file)} onPreview={() => preview(doc)} />
+                <UploadCard key={doc.id} doc={doc} uploaded={uploads[doc.id]} rejected={rejected[doc.id]} onPick={(file) => acceptFile(doc, file)} onPreview={() => void preview(doc)} previewFailed={previewFailed === doc.id} />
               ))}
             </div>
           </section>
@@ -271,7 +274,7 @@ function Step7Editor({ account, demoErrors }: { account: OnboardingAccount; demo
 }
 
 /** One upload box: empty (Upload PDF), uploaded (name, size, Preview / Replace) or rejected (red, with the reason). */
-function UploadCard({ doc, uploaded: up, rejected: err, onPick, onPreview }: { doc: (typeof DOCS)[number]; uploaded: MentorStep7Draft[DocId]; rejected?: { name: string; message: string }; onPick: (file: File) => void; onPreview: () => void }) {
+function UploadCard({ doc, uploaded: up, rejected: err, onPick, onPreview, previewFailed }: { doc: (typeof DOCS)[number]; uploaded: MentorStep7Draft[DocId]; rejected?: { name: string; message: string }; onPick: (file: File) => void; onPreview: () => void; previewFailed: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div id={`upload-${doc.id}`} className={`rounded-xl p-4 flex flex-col gap-3 ${err ? "bg-error-container/20 border border-status-error" : "bg-surface-container-low border border-transparent"}`}>
@@ -291,6 +294,12 @@ function UploadCard({ doc, uploaded: up, rejected: err, onPick, onPreview }: { d
         <p role="alert" className="p-2 rounded-lg bg-error-container/40 text-body-sm text-status-error font-semibold flex items-center gap-1.5">
           <Icon name="warning" size={16} className="shrink-0" />
           <span>{err.message}</span>
+        </p>
+      )}
+      {previewFailed && (
+        <p role="alert" className="text-body-sm text-status-error flex items-center gap-1.5">
+          <Icon name="error" size={16} className="shrink-0" />
+          <span>Couldn&apos;t open the file. Try again.</span>
         </p>
       )}
       <div className="flex items-center justify-end gap-2">

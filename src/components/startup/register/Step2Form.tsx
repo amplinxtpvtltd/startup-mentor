@@ -6,12 +6,8 @@ import { Icon } from "@/components/ui/Icon";
 import { isValidEmail } from "@/lib/validation";
 import { startupRoutes } from "@/lib/portal/routes";
 import { TEAM_SIZES } from "@/lib/startup/options";
-import { MAX_FOUNDERS, MAX_MEMBERS, saveRegistrationDraft, type FounderDraft, type Step2Draft, type VerifiedAccount } from "@/lib/startup/registration";
-import { readStored } from "@/lib/storage";
+import { EMPTY_STEP2, MAX_FOUNDERS, MAX_MEMBERS, saveRegistrationDraft, type FounderDraft, type Step2Draft, type VerifiedAccount } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled people and the browser-kept draft.
-import { DEMO_STEP2, draftKey } from "@/demo/startup/registrationDemo";
 import { WizardFrame } from "./WizardFrame";
 
 const saveStep2 = (data: Step2Draft) => saveRegistrationDraft(2, data);
@@ -20,7 +16,7 @@ const TITLE = "Founders & team";
 const SUBTITLE = "Tell us who is building your startup.";
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
-/** Initials from a name ("Priya Sharma" -> "PS"). */
+/** Initials from a name ("Jane Doe" -> "JD"). */
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";
@@ -56,27 +52,12 @@ function withoutKey<T extends { key: number }>(row: T): Omit<T, "key"> {
 
 /**
  * Step 2 of the registration wizard: Founders & team (Startup PRD S-07).
- * Waits until the browser is ready (the demo draft lives in browser storage), then shows the editor.
+ * Starts from the draft the server saved, or from one empty founder row.
  */
 export function Step2Form({ account, serverDraft }: { account: VerifiedAccount; serverDraft: Step2Draft | null }) {
-  const mounted = useMounted();
-  if (!mounted) {
-    return (
-      <WizardFrame step={2} title={TITLE} subtitle={SUBTITLE} saving={false}>
-        <div className="h-96" aria-hidden="true" />
-      </WizardFrame>
-    );
-  }
-  return <Step2Editor account={account} serverDraft={serverDraft} />;
-}
-
-function Step2Editor({ account, serverDraft }: { account: VerifiedAccount; serverDraft: Step2Draft | null }) {
   const router = useRouter();
   const nextKey = useRef(100);
-  const initial = useState<Step2Draft>(() => {
-    const saved = readStored<Step2Draft | null>(draftKey(2), null);
-    return saved && saved.founders.length ? saved : (serverDraft ?? DEMO_STEP2);
-  })[0];
+  const initial = useState<Step2Draft>(() => (serverDraft && serverDraft.founders.length ? serverDraft : EMPTY_STEP2))[0];
   const [founders, setFounders] = useState<FounderRow[]>(() => initial.founders.map((f, i) => ({ ...f, key: i })));
   const [teamSize, setTeamSize] = useState(initial.teamSize);
   const [members, setMembers] = useState<MemberRow[]>(() => initial.members.map((m, i) => ({ ...m, key: 50 + i })));

@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { useToast } from "@/components/ui/Toast";
 import { formatDate } from "@/lib/datetime";
-import type { PastSession, UpcomingSession } from "@/lib/startup/bootcamp";
-// PROTOTYPE ONLY – remove before release: saves a placeholder PDF. Production: the real slide deck through a signed link.
-import { downloadDemoPdf } from "@/demo/downloadPdf";
+import { getSessionSlidesUrl, type PastSession, type UpcomingSession } from "@/lib/startup/bootcamp";
+import { safeHttpsUrl } from "@/lib/safeUrl";
 import { downloadSessionIcs } from "./calendarInvite";
 import { initials, timeRange } from "./format";
 
@@ -34,13 +34,24 @@ function Pill({ status }: { status: AttendanceStatus }) {
 
 /** Small buttons at the end of a row: Attended -> Slides, Upcoming -> Add to calendar, Missed -> nothing. */
 function Resources({ row }: { row: Row }) {
+  const { showToast } = useToast();
+  /** Asks the server for a short-lived slides link and opens it (only https links are opened). */
+  async function openSlides() {
+    try {
+      const url = safeHttpsUrl(await getSessionSlidesUrl(row.session.id));
+      if (!url) throw new Error("No safe slides link");
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      showToast("We could not open the slides. Please try again.", "error");
+    }
+  }
   const small = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-label-md transition-colors";
   return (
     <div className="flex flex-wrap items-center gap-2 md:justify-end">
       {row.status === "attended" && (
         <button
           type="button"
-          onClick={() => downloadDemoPdf(`${row.session.title} - slides`, "Demo slides - AECO Collective prototype.")}
+          onClick={() => void openSlides()}
           className={`${small} bg-surface-container-low text-primary-container hover:bg-surface-container`}
         >
           <Icon name="picture_as_pdf" size={16} />

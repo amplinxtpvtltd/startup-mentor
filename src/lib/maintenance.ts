@@ -1,9 +1,9 @@
 /**
  * The maintenance window shown on the "We're making improvements" page.
- * PRODUCTION: the end of the window comes from the server (a status flag in the database or the hosting provider).
+ * The end of the window is set by the team in the server setting `MAINTENANCE_BACK_AT`
+ * (a date and time such as `2026-12-30T20:30:00+05:30`). It is not a secret.
  */
 const IST = "Asia/Kolkata";
-const HALF_HOUR = 30 * 60_000;
 
 const dayKey = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: IST });
 
@@ -13,8 +13,14 @@ export function formatBackBy(backAt: number, now: number): string {
   return `${time} IST${dayKey(backAt) !== dayKey(now) ? " tomorrow" : ""}`;
 }
 
-/** PROTOTYPE ONLY – remove before release: "back by" is about 2 hours from now, rounded up to the half hour, so the screen never looks stale. */
-export function getBackByText(now: number = Date.now()): string {
-  const backAt = Math.ceil((now + 2 * 3_600_000) / HALF_HOUR) * HALF_HOUR;
+/**
+ * The "back by" text from the server setting, or `null` when no time is set (or it is not a valid date
+ * in the future). The page then says "back soon" instead of showing a wrong time.
+ */
+export function getBackByText(now: number = Date.now()): string | null {
+  const raw = process.env.MAINTENANCE_BACK_AT;
+  if (!raw) return null;
+  const backAt = Date.parse(raw);
+  if (Number.isNaN(backAt) || backAt <= now) return null;
   return formatBackBy(backAt, now);
 }

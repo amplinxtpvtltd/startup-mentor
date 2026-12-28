@@ -4,16 +4,15 @@
  * The Onboarding page and the Dashboard card read the same progress.
  *
  * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getOnboarding: `onboarding_documents` rows of the signed-in startup (template, signed copy, status) + reference id.
+ *  - getOnboarding: `onboarding_documents` rows of the signed-in startup (template, signed copy, status) + reference id,
+ *    and the one-time `celebrate` flag right after verification.
  *  - uploadOnboardingDocument: upload the file to the private bucket `onboarding-docs` (20 MB, PDF only, virus
  *    scan, quarantined until it passes: System Design §8). Store the file path in `onboarding_documents`.
  *    The server repeats the type and size checks; the browser checks below are only for quick feedback.
  *  - submitOnboarding: server function: needs both signed copies, sets status "pending", audits it, notifies admins.
  *  - Verification (approve / reject with a reason) is done by AmpliNxt in the Superadmin panel, never here.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake data / behaviour used until Supabase is connected.
-import { demoGetOnboarding, demoSubmitOnboarding, demoUploadDocument } from "@/demo/startup/onboardingDemo";
+import { notConnected } from "@/lib/backend";
 
 /** The two documents a selected startup signs, stamps and uploads. */
 export type OnboardingDocKey = "agreement" | "terms";
@@ -41,7 +40,7 @@ export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
  */
 export type OnboardingStatus = "in-progress" | "pending" | "rejected" | "verified";
 
-/** An uploaded file: only its name and size are kept in the demo (the real file goes to private storage). */
+/** An uploaded file: only its name and size are kept here (the real file goes to private storage). */
 export interface UploadedDoc {
   name: string;
   size: number;
@@ -54,6 +53,11 @@ export interface OnboardingProgress {
   submittedAt?: number;
   /** AmpliNxt's note when the status is "rejected". */
   rejectReason?: string;
+  /**
+   * True only on the first load after AmpliNxt verified the documents, so the
+   * "You're onboarded" confetti plays once. The server clears it after sending it.
+   */
+  celebrate?: boolean;
 }
 
 /** Everything the Onboarding page needs from the server. */
@@ -84,16 +88,31 @@ export function checkOnboardingFile(file: { name: string; type: string; size: nu
   return "";
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getOnboarding(): Promise<OnboardingData> {
-  return demoGetOnboarding(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getOnboarding");
 }
 
 /** Saves one signed copy. Only the name (cut to 120 characters for safe display) and size go to the record. */
+// Not connected yet: replace with the Supabase call described above.
 export async function uploadOnboardingDocument(key: OnboardingDocKey, file: { name: string; size: number }): Promise<void> {
-  demoUploadDocument(key, { name: file.name.slice(0, 120), size: file.size }); // PROTOTYPE ONLY – remove before release
+  void key;
+  void file;
+  return notConnected("uploadOnboardingDocument");
 }
 
 /** Sends both signed copies to AmpliNxt for verification. */
+// Not connected yet: replace with the Supabase call described above.
 export async function submitOnboarding(): Promise<void> {
-  demoSubmitOnboarding(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("submitOnboarding");
+}
+
+/**
+ * Short-lived signed link to the blank template of one onboarding document (private storage).
+ * The Download button calls this; it fails into the screen's error state until it is connected.
+ */
+// Not connected yet: replace with the Supabase call described above.
+export async function getOnboardingTemplateUrl(key: OnboardingDocKey): Promise<string> {
+  void key;
+  return notConnected("getOnboardingTemplateUrl");
 }

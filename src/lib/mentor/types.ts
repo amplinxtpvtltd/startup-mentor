@@ -64,12 +64,21 @@ export interface MentorSession {
   /** Saved notes as limited HTML (<p>, <strong>, <em>, <ul>, <ol>, <li>, <br>). ALWAYS sanitize before showing. */
   notesHtml?: string;
   notesSavedAt?: number;
-  /** Pre-filled notes for the editor in demos. */
-  demoDraft?: { html: string };
   /** AmpliNxt called the session off. */
   cancelled?: { at: number; reason: string };
   /** The mentor's own rating of the startup for this session. */
   mentorFeedback?: { rating: number; comment: string; at: number };
+  /** A request the mentor sent to AmpliNxt about this session that is still waiting (absent when none). */
+  request?: SessionRequest;
+}
+
+/** A request the mentor sent to AmpliNxt about one session: a new time, or cancelling it (Mentor PRD M-19). */
+export interface SessionRequest {
+  type: "reschedule" | "cancel";
+  reason: string;
+  note: string;
+  /** When it was sent (milliseconds, UTC). */
+  at: number;
 }
 
 /** Association with AmpliNxt (M-25). */
@@ -123,4 +132,6 @@ export interface MentorData {
   notifications: PortalNotification[];
   directory: DirectoryStartup[];
   interests: Interest[];
+  /** How many startups this mentor will mentor at once (Profile setting, 1 to 10). */
+  capacity: number;
 }

@@ -37,23 +37,14 @@ type Step = 1 | 2 | 3 | "done";
  */
 export function ForgotPasswordFlow({
   role,
-  defaultEmail,
-  defaultCode,
-  defaultNewPassword,
 }: {
   role: Role;
-  /** Prefilled values (demo only). Leave out in production. */
-  defaultEmail?: string;
-  defaultCode?: string;
-  defaultNewPassword?: string;
 }) {
   const [step, setStep] = useState<Step>(1);
-  const [email, setEmail] = useState(defaultEmail ?? "");
-  const [digits, setDigits] = useState<string[]>(
-    defaultCode ? Array.from({ length: OTP_LENGTH }, (_, i) => defaultCode.charAt(i)) : emptyOtp(),
-  );
-  const [password, setPassword] = useState(defaultNewPassword ?? "");
-  const [confirmPassword, setConfirmPassword] = useState(defaultNewPassword ?? "");
+  const [email, setEmail] = useState("");
+  const [digits, setDigits] = useState<string[]>(emptyOtp());
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const [emailError, setEmailError] = useState<string>();
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -185,7 +176,7 @@ export function ForgotPasswordFlow({
               name="email"
               autoComplete="email"
               maxLength={254}
-              placeholder={role === "mentor" ? "name@example.com" : "founder@startup.com"}
+              placeholder={role === "mentor" ? "name@company.com" : "founder@startup.com"}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               error={emailError}

@@ -33,7 +33,7 @@ const COPY: Record<Role, { title: string; subtitle: string; nameLabel: string; n
     title: "Register your Startup",
     subtitle: "Create your founder account",
     nameLabel: "Founder full name",
-    namePlaceholder: "e.g. Priya Sharma",
+    namePlaceholder: "Your full name",
     googleNote: "We'll use your Google name and email. You'll add your phone number next.",
     loginPrompt: "Already registered?",
   },
@@ -41,7 +41,7 @@ const COPY: Record<Role, { title: string; subtitle: string; nameLabel: string; n
     title: "Become a mentor",
     subtitle: "Share your experience with ConTech startups",
     nameLabel: "Full name",
-    namePlaceholder: "e.g. Anil Mehta",
+    namePlaceholder: "Your full name",
     googleNote: "Works with Gmail and Google Workspace company accounts.",
     loginPrompt: "Already a mentor?",
   },
@@ -63,18 +63,6 @@ const EMAIL_TYPE_OPTIONS = [
 
 type EmailType = "personal" | "company";
 
-/** Values the form can be prefilled with (demo only). */
-export interface SignupDefaults {
-  fullName: string;
-  email: string;
-  emailType?: EmailType;
-  organisation: string;
-  countryCode: string;
-  phone: string;
-  password: string;
-  acceptedTerms: boolean;
-}
-
 /** Which field has which error message. A missing key means "no error". */
 type Errors = Partial<Record<"fullName" | "email" | "organisation" | "phone" | "password" | "confirmPassword" | "terms", string>>;
 
@@ -93,14 +81,11 @@ type Errors = Partial<Record<"fullName" | "email" | "organisation" | "phone" | "
 export function SignupForm({
   role,
   roleHrefs,
-  defaults,
   googleError,
 }: {
   role: Role;
   /** Ready-made signup address for each role, used by the switch. */
   roleHrefs: Record<Role, string>;
-  /** Prefilled values (demo only). Leave out in production. */
-  defaults?: SignupDefaults;
   /** Set when Google sign-in came back with a problem (read from the address). */
   googleError?: "failed" | "registered";
 }) {
@@ -108,16 +93,16 @@ export function SignupForm({
   const copy = COPY[role];
   const isMentor = role === "mentor";
 
-  const [fullName, setFullName] = useState(defaults?.fullName ?? "");
-  const [emailType, setEmailType] = useState<EmailType>(defaults?.emailType ?? "personal");
-  const [email, setEmail] = useState(defaults?.email ?? "");
-  const [organisation, setOrganisation] = useState(defaults?.organisation ?? "");
-  const [countryCode, setCountryCode] = useState(defaults?.countryCode ?? DEFAULT_COUNTRY_CODE);
-  const [phone, setPhone] = useState(defaults?.phone ?? "");
-  const [password, setPassword] = useState(defaults?.password ?? "");
-  const [confirmPassword, setConfirmPassword] = useState(defaults?.password ?? "");
+  const [fullName, setFullName] = useState("");
+  const [emailType, setEmailType] = useState<EmailType>("personal");
+  const [email, setEmail] = useState("");
+  const [organisation, setOrganisation] = useState("");
+  const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [referral, setReferral] = useState("");
-  const [acceptedTerms, setAcceptedTerms] = useState(defaults?.acceptedTerms ?? false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [errors, setErrors] = useState<Errors>({});
   const [emailTaken, setEmailTaken] = useState(false);
@@ -251,7 +236,7 @@ export function SignupForm({
           name="email"
           autoComplete="email"
           maxLength={254}
-          placeholder={isMentor ? "name@example.com" : "founder@startup.com"}
+          placeholder={isMentor ? "name@company.com" : "founder@startup.com"}
           value={email}
           onChange={(event) => {
             setEmail(event.target.value);

@@ -5,10 +5,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { useStartupSession } from "@/lib/portal/session-context";
-import type { InvestorConnectData, InvestorPrefs } from "@/lib/startup/investors";
-import { useStoredValue } from "@/lib/useStoredValue";
-// PROTOTYPE ONLY – remove before release: the demo remembers the saved choices in this browser.
-import { PREFS_KEY } from "@/demo/startup/investorsDemo";
+import type { InvestorConnectData } from "@/lib/startup/investors";
 import { MeetingsCard } from "./MeetingsCard";
 import { VisibilityCard } from "./VisibilityCard";
 
@@ -25,9 +22,8 @@ const CLOCK_TICK_MS = 30_000;
 export function InvestorConnectScreen({ data }: { data: InvestorConnectData }) {
   const { access } = useStartupSession();
 
-  // Saved choices: the server's, or (demo) what this browser saved. PROTOTYPE ONLY – remove before release.
-  const savedInBrowser = useStoredValue<InvestorPrefs | null>(PREFS_KEY, null);
-  const saved = savedInBrowser ?? data.prefs;
+  // Saved visibility choices, as the server holds them.
+  const saved = data.prefs;
 
   const [now, setNow] = useState(data.preparedAt);
   useEffect(() => {

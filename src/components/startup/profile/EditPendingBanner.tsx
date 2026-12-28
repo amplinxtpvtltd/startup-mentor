@@ -2,23 +2,21 @@
 
 import { Icon } from "@/components/ui/Icon";
 import { formatDayMonth } from "@/lib/datetime";
-import { approveAllPending, rejectAllPending, type PendingChange } from "@/lib/startup/profile";
+import type { PendingChange } from "@/lib/startup/profile";
 
 /**
  * The amber box at the top of Profile edit (Startup PRD S-17, screen 31): the key edits that are
  * waiting for AmpliNxt's approval. One row per change ("Category: A → B", when it was sent) with a
  * "Cancel request" button. The profile keeps the current values until AmpliNxt approves.
  *
- * `onCancel` removes one request, `onDecided` runs after the demo review buttons (approve / reject).
+ * `onCancel` removes one request. Only AmpliNxt (Superadmin) approves or rejects, never the startup.
  */
 export function EditPendingBanner({
   pending,
   onCancel,
-  onDecided,
 }: {
   pending: PendingChange[];
   onCancel: (key: string) => void;
-  onDecided: (message: string) => void;
 }) {
   if (pending.length === 0) return null;
   return (
@@ -46,32 +44,6 @@ export function EditPendingBanner({
             ))}
           </ul>
           <p className="text-body-sm text-text-caption mt-2">Your profile keeps the current values until AmpliNxt approves. You&apos;ll get a notification.</p>
-          {/* PROTOTYPE ONLY – remove before release: lets reviewers play AmpliNxt's decision. */}
-          <div className="mt-3 p-3 rounded-lg border border-dashed border-status-warning bg-surface-card/60">
-            <p className="text-label-sm uppercase tracking-wider text-status-warning">Prototype only</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  approveAllPending();
-                  onDecided("AmpliNxt approved the changes. Your profile is updated.");
-                }}
-                className="h-9 px-3 rounded-lg bg-surface-card border border-status-warning text-status-warning text-label-md hover:bg-warning-container"
-              >
-                Approve all
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  rejectAllPending();
-                  onDecided("AmpliNxt rejected the changes. Your profile is unchanged.");
-                }}
-                className="h-9 px-3 rounded-lg bg-surface-card border border-status-warning text-status-warning text-label-md hover:bg-warning-container"
-              >
-                Reject all
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </section>

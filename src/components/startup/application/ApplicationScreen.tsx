@@ -15,17 +15,14 @@
  * `#rounds` (and `#decision`). The tab is read from that hash; clicking a tab
  * writes it back. Without a hash the "Selection rounds" tab opens (PRD default).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { PageContainer } from "@/components/ui/PageLayout";
 import { formatDate } from "@/lib/datetime";
 import { useStartupSession } from "@/lib/portal/session-context";
-import { CATEGORY_LABELS, FUNDING_LABELS, STAGE_LABELS, confirmAttendance, getStartupDates, stageForAccess, type ApplicationData, type ApplicationStage, type ApplicationSummary, type SelectionRound } from "@/lib/startup/application";
-import { writeStored } from "@/lib/storage";
-import { useStoredValue } from "@/lib/useStoredValue";
+import { confirmAttendance, stageForAccess, type ApplicationData, type ApplicationStage, type SelectionRound } from "@/lib/startup/application";
 import { replaceUrlHash, useUrlHash } from "@/lib/useUrlHash";
-// PROTOTYPE ONLY – remove before release: keys the registration wizard saves its demo draft under.
-import { SUBMITTED_AT_KEY } from "@/demo/startup/demoState";
 import { ApplicationTabs, type ApplicationTabId } from "./ApplicationTabs";
 import { DecisionPanel } from "./DecisionPanel";
 import { RoundCard } from "./RoundCard";
@@ -43,33 +40,29 @@ const BADGES: Record<ApplicationStage, { text: string; tone: BadgeTone }> = {
   onboarded: { text: "Onboarded", tone: "success" },
 };
 
-/** Wizard drafts saved in this browser (demo). Shapes are checked below because they come from storage. */
-type Draft = Record<string, unknown> | null;
-const text = (value: unknown): string => (typeof value === "string" ? value.trim().slice(0, 120) : "");
-const fileName = (value: unknown): string =>
-  typeof value === "object" && value !== null && "name" in value ? text((value as { name: unknown }).name) : "";
-
-/** Summary values: the registration answers when this browser has them, otherwise the demo defaults. */
-function buildSummary(defaults: ApplicationSummary, step1: Draft, step3: Draft, step5: Draft): ApplicationSummary {
-  if (!step1 && !step3 && !step5) return defaults;
-  return {
-    location: [text(step1?.hqCity), text(step1?.hqState)].filter(Boolean).join(", "),
-    category: CATEGORY_LABELS[text(step3?.category)] ?? "",
-    stage: STAGE_LABELS[text(step3?.stage)] ?? "",
-    funding: FUNDING_LABELS[text(step3?.funding)] ?? "",
-    documents: ["pitch", "coi", "pan", "gst", "dpiit"].map((key) => fileName(step5?.[key])).filter(Boolean),
-  };
-}
-
-/** A round card with its own "confirmed" flag read from storage (shared with the Dashboard card). */
+/** A round card. "Confirmed" comes from the server (`round.confirmed`); confirming saves on the server, then the page reloads. */
 function ConfirmableRound({ round, now }: { round: SelectionRound; now: number }) {
-  const confirmed = useStoredValue<boolean>(round.confirmKey ?? "none", false);
-  function handleConfirm() {
-    if (!round.confirmKey) return;
-    writeStored(round.confirmKey, true); // PROTOTYPE ONLY – remove before release: production saves through confirmAttendance()
-    void confirmAttendance(round.id);
+  const router = useRouter();
+  const [failed, setFailed] = useState(false);
+  async function handleConfirm() {
+    setFailed(false);
+    try {
+      await confirmAttendance(round.id);
+      router.refresh(); // load the saved confirmation from the server
+    } catch {
+      setFailed(true);
+    }
   }
-  return <RoundCard round={round} now={now} confirmed={confirmed === true} onConfirm={handleConfirm} />;
+  return (
+    <div className="flex flex-col gap-2">
+      <RoundCard round={round} now={now} confirmed={round.confirmed === true} onConfirm={handleConfirm} />
+      {failed && (
+        <p role="alert" className="text-body-sm text-status-error">
+          We could not save your confirmation. Please try again.
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function ApplicationScreen({ data }: { data: ApplicationData }) {
@@ -85,18 +78,9 @@ export function ApplicationScreen({ data }: { data: ApplicationData }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Demo values saved by the registration wizard in this browser (read after mount, see useStoredValue).
-  const submittedIso = useStoredValue<string | null>(SUBMITTED_AT_KEY, null);
-  const step1 = useStoredValue<Draft>("registration.step1", null);
-  const step3 = useStoredValue<Draft>("registration.step3", null);
-  const step5 = useStoredValue<Draft>("registration.step5", null);
-
-  const dates = useMemo(() => getStartupDates(data.now, submittedIso), [data.now, submittedIso]);
-  const summary = useMemo(() => buildSummary(data.defaultSummary, step1, step3, step5), [data.defaultSummary, step1, step3, step5]);
-
-  // Timeline: the "submitted" step shows the real submit time when the wizard saved one.
-  const timeline = useMemo(() => view.timeline.map((step) => (step.anchor === "submitted" ? { ...step, at: dates.submitted } : step)), [view.timeline, dates.submitted]);
-  const submittedAt = timeline[0]?.at ?? dates.submitted;
+  // Everything below comes from the server.
+  const { refId, summary, submittedAt } = data;
+  const timeline = view.timeline;
 
   // Tab from the address hash.
   const hash = useUrlHash();
@@ -130,7 +114,7 @@ export function ApplicationScreen({ data }: { data: ApplicationData }) {
           <span className="min-w-0">
             <span className="block text-label-md text-text-heading truncate">{startupName}</span>
             <span className="block text-body-sm text-text-caption">
-              Ref <span className="text-primary select-all">{dates.refId}</span>
+              Ref <span className="text-primary select-all">{refId}</span>
             </span>
           </span>
         </div>
@@ -164,7 +148,7 @@ export function ApplicationScreen({ data }: { data: ApplicationData }) {
           )}
           {tab === "decision" && <DecisionPanel decision={view.decision} startupName={startupName} onboarded={stage === "onboarded"} />}
         </div>
-        <SummaryBox refId={dates.refId} submittedLabel={formatDate(submittedAt)} summary={summary} />
+        <SummaryBox refId={refId} submittedLabel={formatDate(submittedAt)} summary={summary} />
       </div>
     </PageContainer>
   );

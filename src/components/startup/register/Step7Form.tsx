@@ -7,42 +7,16 @@ import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { CATEGORIES, DOMAINS, FUNDING, STAGES, TEAM_SIZES } from "@/lib/startup/options";
 import { formatFileSize } from "@/lib/startup/onboarding";
-import { REGISTRATION_DOCS, submitRegistration, WIZARD_STEPS, type RegistrationDrafts } from "@/lib/startup/registration";
+import { EMPTY_DRAFTS, REGISTRATION_DOCS, submitRegistration, WIZARD_STEPS, type RegistrationDrafts } from "@/lib/startup/registration";
 import { findMissing, initialsOf, namedFounders, rupeesLabel } from "@/lib/startup/registrationReview";
 import { displayHost, safeHttpsUrl } from "@/lib/safeUrl";
-import { readStored } from "@/lib/storage";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: each step's demo values are used when nothing was typed.
-import { DEMO_STEP1, DEMO_STEP2, DEMO_STEP3, DEMO_STEP4, DEMO_STEP5, DEMO_STEP6, draftKey } from "@/demo/startup/registrationDemo";
 import { WizardFrame } from "./WizardFrame";
 
 const TITLE = "Review & submit";
 const SUBTITLE = "This is your one-page profile as mentors and investors will see it. Check it, then submit.";
 
-/** Reads the six saved steps (PROTOTYPE ONLY: the browser's drafts, each falling back to its demo values). */
-function loadDrafts(): RegistrationDrafts {
-  const step3 = readStored(draftKey(3), DEMO_STEP3);
-  return {
-    step1: readStored(draftKey(1), DEMO_STEP1),
-    step2: readStored(draftKey(2), DEMO_STEP2),
-    // Drafts saved before the funding field existed get the demo value (same as step 3).
-    step3: { ...step3, funding: step3.funding || DEMO_STEP3.funding },
-    step4: readStored(draftKey(4), DEMO_STEP4),
-    step5: readStored(draftKey(5), DEMO_STEP5),
-    step6: readStored(draftKey(6), DEMO_STEP6),
-  };
-}
-
 /** Step 7 of the registration wizard: Review & submit (Startup PRD S-07). */
 export function Step7Form({ serverDrafts }: { serverDrafts: RegistrationDrafts | null }) {
-  const mounted = useMounted();
-  if (!mounted) {
-    return (
-      <WizardFrame step={7} title={TITLE} subtitle={SUBTITLE} saving={false} width="5xl" onSubmit={() => undefined}>
-        <div className="h-96" aria-hidden="true" />
-      </WizardFrame>
-    );
-  }
   return <Step7Review serverDrafts={serverDrafts} />;
 }
 
@@ -76,7 +50,7 @@ function Para({ label, value }: { label: string; value: string }) {
 
 function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts | null }) {
   const router = useRouter();
-  const [drafts] = useState<RegistrationDrafts>(() => serverDrafts ?? loadDrafts());
+  const [drafts] = useState<RegistrationDrafts>(() => serverDrafts ?? EMPTY_DRAFTS);
   const { step1, step2, step3, step4, step5, step6 } = drafts;
   const missing = findMissing(drafts);
   const missingSteps = Object.keys(missing).map(Number);

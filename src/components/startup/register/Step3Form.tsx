@@ -5,12 +5,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { CATEGORIES, DOMAINS, FUNDING, STAGE_DETAILS } from "@/lib/startup/options";
-import { saveRegistrationDraft, type Step3Draft } from "@/lib/startup/registration";
-import { readStored } from "@/lib/storage";
+import { EMPTY_STEP3, saveRegistrationDraft, type Step3Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled values and the browser-kept draft.
-import { DEMO_STEP3, draftKey } from "@/demo/startup/registrationDemo";
 import styles from "./step3.module.css";
 import { WizardFrame } from "./WizardFrame";
 
@@ -20,14 +16,6 @@ const SUBTITLE = "What you build and how far along you are.";
 
 /** Step 3 of the registration wizard: Category & stage (Startup PRD S-07). */
 export function Step3Form({ serverDraft }: { serverDraft: Step3Draft | null }) {
-  const mounted = useMounted();
-  if (!mounted) {
-    return (
-      <WizardFrame step={3} title={TITLE} subtitle={SUBTITLE} saving={false} width="4xl" spaced>
-        <div className="h-96" aria-hidden="true" />
-      </WizardFrame>
-    );
-  }
   return <Step3Editor serverDraft={serverDraft} />;
 }
 
@@ -35,11 +23,8 @@ type Errors = { category?: boolean; domains?: boolean; stage?: boolean; funding?
 
 function Step3Editor({ serverDraft }: { serverDraft: Step3Draft | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<Step3Draft>(() => {
-    const saved = readStored<Step3Draft | null>(draftKey(3), null) ?? serverDraft ?? DEMO_STEP3;
-    // Drafts saved before the funding field existed have none: use the demo value so it is never blank.
-    return { ...saved, funding: saved.funding || DEMO_STEP3.funding };
-  });
+  // Start from the draft the server saved, or from blank answers.
+  const [form, setForm] = useState<Step3Draft>(() => serverDraft ?? EMPTY_STEP3);
   const [errors, setErrors] = useState<Errors>({});
   const [stageOpen, setStageOpen] = useState(false); // phones: the folded stage cards
   const { saving, failed } = useAutosave(saveStep3, form);

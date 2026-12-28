@@ -8,7 +8,6 @@ import { startupRoutes } from "@/lib/portal/routes";
 import { displayHost, safeHttpsUrl } from "@/lib/safeUrl";
 import { CATEGORIES, DOMAINS, FUNDING, STAGES, TEAM_SIZES } from "@/lib/startup/options";
 import type { ProfileData } from "@/lib/startup/profile";
-import { useDemoProfile } from "@/demo/startup/useDemoProfile"; // PROTOTYPE ONLY – remove before release
 import styles from "./profile.module.css";
 
 /** Two letters from a name: first and last word ("Priya Sharma" -> "PS"). */
@@ -45,7 +44,8 @@ const Text = ({ children }: { children: string }) => <p className="text-body-md 
  * the current values until AmpliNxt approves.
  */
 export function ProfileScreen({ data }: { data: ProfileData }) {
-  const { profile, pending, savedAt } = useDemoProfile(data); // PROTOTYPE ONLY – remove before release (production: `data` alone)
+  // Profile, open change requests and last-saved time, all as the server holds them.
+  const { profile, pending, savedAt } = data;
   const website = safeHttpsUrl(profile.website);
   const linkedin = safeHttpsUrl(profile.linkedin);
   const place = [profile.hqCity, profile.hqState].filter(Boolean).join(", ");

@@ -42,13 +42,10 @@ type Errors = Partial<Record<"fullName" | "organisation" | "phone" | "terms", st
 export function CompleteSignupForm({
   role,
   profile,
-  defaults,
 }: {
   role: Role;
   /** What Google returned. In production this comes from the server session. */
   profile: GoogleProfile;
-  /** Prefilled phone and consent (demo only). Leave out in production. */
-  defaults?: { countryCode: string; phone: string; acceptedTerms: boolean };
 }) {
   const router = useRouter();
   const isMentor = role === "mentor";
@@ -56,9 +53,9 @@ export function CompleteSignupForm({
   const [fullName, setFullName] = useState(profile.name);
   const [emailType, setEmailType] = useState<EmailType>(profile.isWorkspace ? "company" : "personal");
   const [organisation, setOrganisation] = useState(profile.organisation ?? "");
-  const [countryCode, setCountryCode] = useState(defaults?.countryCode ?? DEFAULT_COUNTRY_CODE);
-  const [phone, setPhone] = useState(defaults?.phone ?? "");
-  const [acceptedTerms, setAcceptedTerms] = useState(defaults?.acceptedTerms ?? false);
+  const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
+  const [phone, setPhone] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [errors, setErrors] = useState<Errors>({});
   const [failed, setFailed] = useState(false);

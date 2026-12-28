@@ -1,16 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { startupRoutes } from "@/lib/portal/routes";
 import { useStartupSession } from "@/lib/portal/session-context";
-import { withdrawSessionRequest, type MentoringData, type SessionFeedback, type SessionRequest } from "@/lib/startup/mentoring";
-import { useStoredValue } from "@/lib/useStoredValue";
+import { withdrawSessionRequest, type MentoringData } from "@/lib/startup/mentoring";
 import { replaceUrlHash, useUrlHash } from "@/lib/useUrlHash";
-// PROTOTYPE ONLY – remove before release: the demo keeps requests and ratings in this browser.
-import { FEEDBACK_KEY, NO_FEEDBACK, REQUESTS_KEY } from "@/demo/startup/sessionsDemo";
 import { PastTab } from "./PastTab";
 import { RequestSessionDialog } from "./RequestSessionDialog";
 import { RequestsTab } from "./RequestsTab";
@@ -39,11 +37,10 @@ export function MentoringSessionsScreen({ data, requestMentorId }: { data: Mento
   const { access } = useStartupSession();
   const { showToast } = useToast();
 
-  // Requests and ratings: the server's, or (demo) what this browser saved. PROTOTYPE ONLY – remove before release.
-  const savedRequests = useStoredValue<SessionRequest[] | null>(REQUESTS_KEY, null);
-  const savedFeedback = useStoredValue<Record<string, SessionFeedback>>(FEEDBACK_KEY, NO_FEEDBACK);
-  const requests = savedRequests ?? data.requests;
-  const feedback = { ...data.feedback, ...savedFeedback };
+  const router = useRouter();
+  // Requests and ratings come from the server only; after a change the page is reloaded from the server.
+  const requests = data.requests;
+  const feedback = data.feedback;
 
   const [now, setNow] = useState(data.preparedAt);
   useEffect(() => {
@@ -79,8 +76,13 @@ export function MentoringSessionsScreen({ data, requestMentorId }: { data: Mento
   }
 
   async function handleWithdraw(id: string) {
-    await withdrawSessionRequest(id);
-    showToast("Session request withdrawn");
+    try {
+      await withdrawSessionRequest(id);
+      showToast("Session request withdrawn");
+      router.refresh(); // load the updated list from the server
+    } catch {
+      showToast("We could not withdraw the request. Please try again.", "error");
+    }
   }
 
   return (
@@ -169,6 +171,7 @@ export function MentoringSessionsScreen({ data, requestMentorId }: { data: Mento
             setDialogMentorId(null);
             replaceUrlHash("requests", { dropQuery: true }); // also drops ?request= from the address
             showToast("Request sent to AmpliNxt for review");
+            router.refresh(); // load the new request from the server
           }}
         />
       )}

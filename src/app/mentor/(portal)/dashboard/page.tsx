@@ -8,8 +8,7 @@ export const metadata: Metadata = { title: "Dashboard" };
  * Mentor dashboard (/mentor/dashboard, Mentor PRD M-16).
  * Loads the mentor's data on the server and hands it to the screen.
  */
-export default async function MentorDashboardPage({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
-  const { demo } = await searchParams; // PROTOTYPE ONLY – remove before release: the ?demo= switch
-  const data = await getMentorData(demo);
+export default async function MentorDashboardPage() {
+  const data = await getMentorData();
   return <MentorDashboardScreen data={data} />;
 }

@@ -3,14 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { BIO_MAX, BIO_MIN, saveOnboardingDraft, type MentorStep2Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
+import { BIO_MAX, BIO_MIN, EMPTY_STEP2, saveOnboardingDraft, type MentorStep2Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
 import { EXPERIENCE } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { readStored } from "@/lib/storage";
 import { useAutosave } from "@/lib/useAutosave";
 import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled values and the browser-kept draft.
-import { DEMO_STEP2, onboardingKey } from "@/demo/mentor/onboardingDemo";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
 const saveStep2 = (data: MentorStep2Draft) => saveOnboardingDraft("step2", data);
@@ -20,7 +17,7 @@ const SUBTITLE = "Your current role and experience help us match you with the ri
 type Errors = { designation?: boolean; organisation?: boolean; experience?: boolean; bio?: boolean };
 
 /** Step 2 of the Mentor onboarding: Professional details (Mentor PRD M-10). */
-export function Step2Form({ account, serverDraft, demoErrors }: { account: OnboardingAccount; serverDraft: MentorStep2Draft | null; demoErrors: boolean }) {
+export function Step2Form({ account, serverDraft }: { account: OnboardingAccount; serverDraft: MentorStep2Draft | null }) {
   const mounted = useMounted();
   if (!mounted) {
     return (
@@ -29,19 +26,15 @@ export function Step2Form({ account, serverDraft, demoErrors }: { account: Onboa
       </MentorWizardFrame>
     );
   }
-  return <Step2Editor account={account} serverDraft={serverDraft} demoErrors={demoErrors} />;
+  return <Step2Editor account={account} serverDraft={serverDraft} />;
 }
 
-function Step2Editor({ account, serverDraft, demoErrors }: { account: OnboardingAccount; serverDraft: MentorStep2Draft | null; demoErrors: boolean }) {
+function Step2Editor({ account, serverDraft }: { account: OnboardingAccount; serverDraft: MentorStep2Draft | null }) {
   const router = useRouter();
   // The organisation the mentor signed up with (a company e-mail), filled in for them.
   const signupOrg = account.organisation;
-  const [form, setForm] = useState<MentorStep2Draft>(() => {
-    const start = readStored<MentorStep2Draft | null>(onboardingKey("step2"), null) ?? serverDraft ?? { ...DEMO_STEP2, organisation: signupOrg };
-    // PROTOTYPE ONLY – remove before release: ?demo=errors shows screen 10a.
-    return demoErrors ? { ...start, designation: "", bio: "Precast expert." } : start;
-  });
-  const [errors, setErrors] = useState<Errors>(() => (demoErrors ? { designation: true, bio: true } : {}));
+  const [form, setForm] = useState<MentorStep2Draft>(() => serverDraft ?? { ...EMPTY_STEP2, organisation: signupOrg });
+  const [errors, setErrors] = useState<Errors>({});
   const { saving, savedAt } = useAutosave(saveStep2, form);
   const errorCount = Object.values(errors).filter(Boolean).length;
 

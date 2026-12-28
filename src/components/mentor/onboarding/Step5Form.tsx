@@ -1,16 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { saveOnboardingDraft } from "@/lib/mentor/onboarding";
+import { getAgreementDownloadUrl, saveOnboardingDraft } from "@/lib/mentor/onboarding";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { readStored } from "@/lib/storage";
 import { useAutosave } from "@/lib/useAutosave";
 import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled state, the browser-kept draft and a placeholder PDF.
-import { buildDemoPdf } from "@/demo/downloadPdf";
-import { onboardingKey } from "@/demo/mentor/onboardingDemo";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
 /** The two agreements every mentor signs (Mentor PRD M-13). PRODUCTION: title, version and download link come from the server (admin-managed templates). */
@@ -25,15 +21,15 @@ interface Step5Draft {
   signed: boolean;
 }
 
-/** PROTOTYPE ONLY – remove before release: the demo starts as on screen 13 (both downloaded, box ticked). */
-const DEMO_STEP5: Step5Draft = { downloaded: { nda: true, moa: true }, signed: true };
+/** Nothing is downloaded or ticked until the mentor does it. */
+const EMPTY_STEP5: Step5Draft = { downloaded: { nda: false, moa: false }, signed: false };
 
 const saveStep5 = (data: Step5Draft) => saveOnboardingDraft("step5", data);
 const TITLE = "Download & sign";
 const SUBTITLE = "Download the NDA and MoA, sign them on paper, then upload the signed copies in the next step.";
 
 /** Steps 4 and 5 of the Mentor onboarding: Download the agreements, then sign them on paper (Mentor PRD M-13). */
-export function Step5Form({ demoErrors }: { demoErrors: boolean }) {
+export function Step5Form() {
   const mounted = useMounted();
   if (!mounted) {
     return (
@@ -42,27 +38,18 @@ export function Step5Form({ demoErrors }: { demoErrors: boolean }) {
       </MentorWizardFrame>
     );
   }
-  return <Step5Editor demoErrors={demoErrors} />;
+  return <Step5Editor />;
 }
 
-function Step5Editor({ demoErrors }: { demoErrors: boolean }) {
+function Step5Editor() {
   const router = useRouter();
-  const [draft, setDraft] = useState<Step5Draft>(() => {
-    // PROTOTYPE ONLY – remove before release: ?demo=errors shows screen 13a (NDA downloaded, MoA failed, box not ticked).
-    if (demoErrors) return { downloaded: { nda: true, moa: false }, signed: false };
-    return readStored<Step5Draft | null>(onboardingKey("step5"), null) ?? DEMO_STEP5;
-  });
-  const [status, setStatus] = useState<Partial<Record<DocId, "loading" | "failed">>>(() => (demoErrors ? { moa: "failed" } : {}));
+  const [draft, setDraft] = useState<Step5Draft>(EMPTY_STEP5);
+  const [status, setStatus] = useState<Partial<Record<DocId, "loading" | "failed">>>({});
   const [errors, setErrors] = useState({ download: false, signed: false });
   const { saving, savedAt } = useAutosave(saveStep5, draft);
   const downloadCard = useRef<HTMLElement>(null);
   const signBox = useRef<HTMLInputElement>(null);
-  const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach(clearTimeout);
-  }, []);
 
   const allDownloaded = DOCS.every((d) => draft.downloaded[d.id]);
   const downloadedCount = DOCS.filter((d) => draft.downloaded[d.id]).length;
@@ -72,31 +59,26 @@ function Step5Editor({ demoErrors }: { demoErrors: boolean }) {
   const errorSteps = [errors.download ? 4 : 0, errors.signed ? 5 : 0].filter(Boolean);
 
   /**
-   * Download: a short "Downloading…" state, then saves the file and marks the row downloaded.
-   * PROTOTYPE ONLY – remove before release: the file is a one-page placeholder PDF built in the browser.
-   * PRODUCTION: fetch the short-lived signed link from the server; on a network error show the "failed" state.
+   * Download: shows "Downloading…", asks the server for a short-lived signed link, saves the file and marks the row downloaded.
+   * If the link cannot be fetched (or the browser blocks the download) the row shows the "failed" state with Retry.
    */
-  function startDownload(doc: (typeof DOCS)[number]) {
+  async function startDownload(doc: (typeof DOCS)[number]) {
     setStatus((s) => ({ ...s, [doc.id]: "loading" }));
-    timers.current.push(
-      setTimeout(() => {
-        try {
-          const url = URL.createObjectURL(buildDemoPdf(doc.title, "Demo document - AECO Collective mentor onboarding prototype. Not a real agreement."));
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = doc.file;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          setStatus((s) => ({ ...s, [doc.id]: undefined }));
-          setDraft((d) => ({ ...d, downloaded: { ...d.downloaded, [doc.id]: true } }));
-          setErrors((e) => ({ ...e, download: false }));
-        } catch {
-          setStatus((s) => ({ ...s, [doc.id]: "failed" })); // the browser blocked the download: show the failed state with Retry
-        }
-      }, 600),
-    );
+    try {
+      const url = await getAgreementDownloadUrl(doc.id);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = doc.file;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setStatus((s) => ({ ...s, [doc.id]: undefined }));
+      setDraft((d) => ({ ...d, downloaded: { ...d.downloaded, [doc.id]: true } }));
+      setErrors((e) => ({ ...e, download: false }));
+    } catch {
+      setStatus((s) => ({ ...s, [doc.id]: "failed" })); // no link or a blocked download: show the failed state with Retry
+    }
   }
 
   function handleNext() {
@@ -159,7 +141,7 @@ function Step5Editor({ demoErrors }: { demoErrors: boolean }) {
                   type="button"
                   disabled={state === "loading"}
                   aria-label={`${failed ? "Retry download: " : "Download "}${doc.title}`}
-                  onClick={() => startDownload(doc)}
+                  onClick={() => void startDownload(doc)}
                   className={`h-10 px-4 rounded-lg text-label-md inline-flex items-center justify-center gap-1.5 shrink-0 shadow-sm transition-colors disabled:opacity-60 ${failed ? "bg-white text-status-error border border-status-error/30 hover:bg-error-container/40" : "bg-white text-primary-container hover:bg-surface-container-high"}`}
                 >
                   {state === "loading" ? (

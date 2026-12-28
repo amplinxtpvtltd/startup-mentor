@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { AddToCalendar } from "@/components/mentor/AddToCalendar";
@@ -9,13 +9,9 @@ import { MentorEmpty } from "@/components/mentor/MentorEmpty";
 import { DAY, HOUR, MINUTE } from "@/lib/datetime";
 import { formatClock, formatDayGb, relativeDay } from "@/lib/mentor/format";
 import { sendSessionRequest, withdrawSessionRequest } from "@/lib/mentor/sessionRequests";
-import type { MentorData, MentorSession, MentorStartup } from "@/lib/mentor/types";
+import type { MentorData, MentorSession, MentorStartup, SessionRequest } from "@/lib/mentor/types";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { safeHttpsUrl } from "@/lib/safeUrl";
-import { useMounted } from "@/lib/useMounted";
-import { useStoredValue } from "@/lib/useStoredValue";
-// PROTOTYPE ONLY – remove before release: what the demo mentor saved in this browser (notes, requests).
-import { MENTOR_KEYS, mergeSavedNotes, type SessionRequest } from "@/demo/mentor/mentorStore";
 import { SessionMoreMenu } from "./SessionMenus";
 import { SessionRequestSheet, type RequestTarget } from "./SessionRequestSheet";
 
@@ -23,7 +19,6 @@ type TabId = "upcoming" | "past";
 
 /** Join turns on this long before the start (PRD M-19). */
 const JOIN_EARLY = 15 * MINUTE;
-const NO_REQUESTS: Record<string, SessionRequest> = {};
 
 /** Upcoming = not ended yet and not cancelled · Past = ended or cancelled. */
 const TABS: Array<{ id: TabId; label: string; empty: [string, string, string] }> = [
@@ -39,7 +34,6 @@ const endOf = (s: MentorSession) => s.start + s.minutes * MINUTE;
  * AmpliNxt for a new time or a cancellation. All times are in IST.
  */
 export function SessionsScreen({ data, initialTab }: { data: MentorData; initialTab: TabId }) {
-  const mounted = useMounted();
   const { showToast } = useToast();
   const [now, setNow] = useState(data.now);
   const [tab, setTab] = useState<TabId>(initialTab);
@@ -53,9 +47,15 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
     return () => clearInterval(timer);
   }, []);
 
-  // PROTOTYPE ONLY – remove before release: notes and requests the demo mentor saved in this browser.
-  const sessions = useMemo(() => (mounted ? mergeSavedNotes(data.sessions) : data.sessions), [mounted, data.sessions]);
-  const requests = useStoredValue<Record<string, SessionRequest>>(MENTOR_KEYS.sessionRequests, NO_REQUESTS);
+  // Sessions come from the server with their notes state and any request still waiting for AmpliNxt.
+  const sessions = data.sessions;
+  // Waiting requests by session id. Starts from the server data and changes only after the server confirms
+  // a new request or a withdrawal, so the amber badge never shows something that was not saved.
+  const [requests, setRequests] = useState<Record<string, SessionRequest>>(() => {
+    const start: Record<string, SessionRequest> = {};
+    for (const session of data.sessions) if (session.request) start[session.id] = session.request;
+    return start;
+  });
 
   const startupOf = (id: string) => data.startups.find((s) => s.id === id);
   const assignmentFor = (startupId: string) => data.assignments.find((a) => a.startupId === startupId);
@@ -89,14 +89,33 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
     window.history.replaceState(null, "", `?${params.toString()}`);
   }
 
+  /** Sends a new-time or cancellation request. On failure the pop-up closes and an error toast asks to try again. */
   async function send(request: RequestTarget, reason: string, note: string) {
-    await sendSessionRequest(request.session.id, { type: request.type, reason, note });
+    try {
+      await sendSessionRequest(request.session.id, { type: request.type, reason, note });
+    } catch {
+      closeSheet();
+      showToast("We could not send your request. Please try again.", "error");
+      return;
+    }
+    setRequests((current) => ({ ...current, [request.session.id]: { type: request.type, reason, note, at: Date.now() } }));
     setTarget(null);
     showToast(request.type === "cancel" ? "Cancellation request sent to AmpliNxt." : "Request for a new time sent to AmpliNxt.");
   }
 
+  /** Withdraws the waiting request. The badge goes only after the server confirms. */
   async function withdraw(session: MentorSession) {
-    await withdrawSessionRequest(session.id);
+    try {
+      await withdrawSessionRequest(session.id);
+    } catch {
+      showToast("We could not withdraw your request. Please try again.", "error");
+      return;
+    }
+    setRequests((current) => {
+      const { [session.id]: _removed, ...rest } = current;
+      void _removed;
+      return rest;
+    });
     showToast("Request withdrawn. The session stays as booked.");
   }
 
@@ -122,7 +141,7 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
           opener.current = button;
           setTarget({ session, startup, type: "cancel" });
         }}
-        onWithdraw={() => withdraw(session)}
+        onWithdraw={() => void withdraw(session)}
       />
     );
 

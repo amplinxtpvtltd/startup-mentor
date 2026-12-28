@@ -20,7 +20,7 @@ export function StatusCard({ progress, onReupload }: { progress: OnboardingProgr
       {progress.status === "in-progress" && <InProgressCard />}
       {progress.status === "pending" && <PendingCard submittedAt={progress.submittedAt} />}
       {progress.status === "rejected" && <RejectedCard progress={progress} onReupload={onReupload} />}
-      {progress.status === "verified" && <VerifiedCard />}
+      {progress.status === "verified" && <VerifiedCard celebrate={!!progress.celebrate} />}
     </div>
   );
 }
@@ -110,11 +110,12 @@ const OPEN_SECTIONS = [
   { href: startupRoutes.investorConnect, icon: "handshake", iconClass: "text-primary-container", title: "Investor Connect", note: "Investor intro requests" },
 ];
 
-function VerifiedCard() {
+/** "You're onboarded!" card. `celebrate` (from the server) plays the confetti once, right after verification. */
+function VerifiedCard({ celebrate }: { celebrate: boolean }) {
   return (
     <section className="relative overflow-hidden rounded-xl bg-surface-card border border-border-subtle shadow-sm p-4 sm:p-6">
       <span aria-hidden="true" className="absolute top-0 inset-x-0 h-1.5 bg-linear-to-r from-gradient-start to-gradient-end" />
-      <Confetti />
+      <Confetti play={celebrate} />
       <div className="flex items-start gap-3 sm:gap-4">
         <span className="w-11 h-11 rounded-xl bg-status-success/10 text-status-success flex items-center justify-center shrink-0">
           <Icon name="celebration" size={24} filled />

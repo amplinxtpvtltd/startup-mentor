@@ -1,32 +1,29 @@
 import { PortalShell } from "@/components/portal/PortalShell";
-// PROTOTYPE ONLY – remove before release: fake session.
-import { DemoPortalSession } from "@/demo/DemoPortalSession";
+import { getPortalSession } from "@/lib/portal/session";
+import { PortalSessionProvider } from "@/lib/portal/session-context";
 
 /**
  * Frame for the logged-in Mentor pages (dashboard, startup requests, sessions,
  * find startups, profile, notifications, association ended). Joining screens
  * (onboarding wizard, approval status) are outside this group.
  *
- * PRODUCTION: make this a Server Component that
- *   1. reads the signed-in user from the token,
- *   2. redirects to /login if there is none or the role is not "mentor",
- *      and to the onboarding / approval screens while the mentor is not yet active,
- *   3. loads the access state + notifications and renders
- *      <PortalSessionProvider session={...}> around <PortalShell>.
- * Then delete `DemoPortalSession` (the `@/demo` folder).
+ * It reads the signed-in mentor on the server (`getPortalSession`), which sends
+ * anyone who is not a signed-in mentor to the login page (and a mentor who is not
+ * yet active to the onboarding / approval screens), and gives the access state and
+ * notifications to every page below through `PortalSessionProvider`.
  */
 /**
- * Render these pages on every request, never at build time. Real pages depend on
- * the signed-in person, and the demo dates ("session in 10 minutes") must be
- * worked out when the page is opened, not frozen when the app was built.
+ * Render these pages on every request, never at build time. The pages depend on
+ * the signed-in person, so they must be worked out when the page is opened,
+ * not frozen when the app was built.
  */
 export const dynamic = "force-dynamic";
 
-export default function MentorPortalLayout({ children }: { children: React.ReactNode }) {
+export default async function MentorPortalLayout({ children }: { children: React.ReactNode }) {
+  const session = await getPortalSession("mentor");
   return (
-    // PROTOTYPE ONLY – remove before release
-    <DemoPortalSession role="mentor">
+    <PortalSessionProvider session={session}>
       <PortalShell>{children}</PortalShell>
-    </DemoPortalSession>
+    </PortalSessionProvider>
   );
 }

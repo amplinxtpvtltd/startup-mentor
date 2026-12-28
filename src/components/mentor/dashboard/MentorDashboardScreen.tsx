@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { AddToCalendar } from "@/components/mentor/AddToCalendar";
 import { DAY, MINUTE } from "@/lib/datetime";
@@ -10,9 +10,6 @@ import type { MentorData } from "@/lib/mentor/types";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { useMentorSession } from "@/lib/portal/session-context";
 import { safeHttpsUrl } from "@/lib/safeUrl";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: what the demo mentor saved in this browser (notes, capacity).
-import { mergeSavedNotes, readCapacity } from "@/demo/mentor/mentorStore";
 
 /** "Join" turns on this long before the start (PRD M-16). */
 const JOIN_EARLY = 15 * MINUTE;
@@ -34,7 +31,6 @@ interface NextAction {
  */
 export function MentorDashboardScreen({ data }: { data: MentorData }) {
   const { user } = useMentorSession();
-  const mounted = useMounted();
   const [now, setNow] = useState(data.now);
 
   // Refresh the clock every 30 s so session timing and the Join button stay right while the page is open.
@@ -43,9 +39,9 @@ export function MentorDashboardScreen({ data }: { data: MentorData }) {
     return () => clearInterval(timer);
   }, []);
 
-  // PROTOTYPE ONLY – remove before release: notes saved in this browser and the saved capacity (the server holds both in production).
-  const sessions = useMemo(() => (mounted ? mergeSavedNotes(data.sessions) : data.sessions), [mounted, data.sessions]);
-  const capacity = mounted ? readCapacity() : 4;
+  // Sessions and the capacity come from the server only.
+  const sessions = data.sessions;
+  const capacity = data.capacity;
 
   const startupOf = (id: string) => data.startups.find((s) => s.id === id);
   const upcoming = sessions.filter((s) => s.start + s.minutes * MINUTE > now && !s.cancelled).sort((a, b) => a.start - b.start);

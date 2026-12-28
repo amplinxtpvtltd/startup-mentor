@@ -7,15 +7,14 @@
  *
  * ---- Before go-live (PRODUCTION: replace each body) ----
  *  - Load only the view that matches the access state the server holds for the signed-in startup.
- *    (The prototype loads both, because its access state is only known in the browser.)
  *  - getReviewDashboard: `applications` (reference id, status dates) + `selection_rounds` (next round).
  *  - getOnboardedDashboard: counts from `mentor_assignments`, `sessions`, `investor_intros`, and the next
- *    boot camp / mentoring sessions the startup is registered for. RLS limits every query to the startup's own rows.
+ *    boot camp / mentoring sessions the startup is registered for, plus the onboarding progress from
+ *    `onboarding_documents` (status, signed-copy names/sizes, reject reason). RLS limits every query to the startup's own rows.
  *  - confirmPrimaryRoundAttendance: server function that records attendance and audits it.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake data used until Supabase is connected.
-import { demoOnboardedDashboard, demoReviewDashboard, demoConfirmAttendance } from "@/demo/startup/dashboardDemo";
+import { notConnected } from "@/lib/backend";
+import type { OnboardingProgress } from "./onboarding";
 
 /** Data of the "under review" view. All times are milliseconds (UTC). */
 export interface ReviewDashboard {
@@ -57,17 +56,22 @@ export interface OnboardedDashboard {
     investorMeetings: number;
   };
   sessions: DashboardSession[];
+  /** Progress of the onboarding documents, shown in the onboarding card (same shape the Onboarding page reads). */
+  onboarding: OnboardingProgress;
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getReviewDashboard(): Promise<ReviewDashboard> {
-  return demoReviewDashboard(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getReviewDashboard");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getOnboardedDashboard(): Promise<OnboardedDashboard> {
-  return demoOnboardedDashboard(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getOnboardedDashboard");
 }
 
 /** Records that the startup will attend the Primary Round. */
+// Not connected yet: replace with the Supabase call described above.
 export async function confirmPrimaryRoundAttendance(): Promise<void> {
-  demoConfirmAttendance(); // PROTOTYPE ONLY – remove before release
+  return notConnected("confirmPrimaryRoundAttendance");
 }

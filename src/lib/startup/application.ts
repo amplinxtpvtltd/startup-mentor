@@ -5,19 +5,16 @@
  * ---- Before go-live (PRODUCTION: replace each body) ----
  *  - getApplication(): reads the startup's `applications` row, its `status_events`
  *    (timeline), `selection_rounds` and `decisions`. The server returns only the
- *    view for the signed-in startup's access state. The demo returns every
- *    variant so the unlock switch can flip the page live.
+ *    view for the signed-in startup's access state. The page shows `views[stage]`
+ *    for the stage its access state maps to, so every stage must be present.
  *  - confirmAttendance(roundId): RPC that sets `round_attendance.confirmed_at`.
  *    The server rejects it for a round that is not scheduled or not yours.
  *  - The Join link is sent by the server only from 15 minutes before the start;
  *    the browser check below is for the button state only.
  *  - Reference ID and dates come from the server, never from the browser.
- *  - Then delete `@/demo` (search "PROTOTYPE ONLY – remove before release").
  */
 import type { StartupAccess } from "@/lib/portal/types";
-// PROTOTYPE ONLY – remove before release: fake content until the API exists.
-import { buildApplicationDemo, buildDefaultSummary } from "@/demo/startup/applicationDemo";
-import { buildStartupDemoDates, type StartupDemoDates } from "@/demo/startup/demoState";
+import { notConnected } from "@/lib/backend";
 
 /** The 3 looks of the page. Early access states (submitted, under review, shortlisted) share the first one. */
 export type ApplicationStage = "pending" | "selected" | "onboarded";
@@ -34,8 +31,6 @@ export interface TimelineStep {
   note?: string;
   /** When it happened (ms since 1970). Missing for steps not reached yet. */
   at?: number;
-  /** Marks a date the browser may replace with the real submit time saved by the registration wizard (demo only). */
-  anchor?: "submitted";
   state: "done" | "current" | "upcoming";
 }
 
@@ -50,8 +45,8 @@ export interface SelectionRound {
   result?: string;
   /** Online meeting link. The server only sends it close to the start time. */
   joinLink?: string;
-  /** Storage key of "attendance confirmed". Shared with the dashboard card, so confirming on either page shows on both. */
-  confirmKey?: string;
+  /** True once the startup confirmed it will attend (status "scheduled"). Comes from the server. */
+  confirmed?: boolean;
 }
 
 export interface Decision {
@@ -79,32 +74,29 @@ export interface ApplicationSummary {
 }
 
 export interface ApplicationData {
+  /** Reference ID of the application, issued by the server. */
+  refId: string;
+  /** When the application was submitted (ms). */
+  submittedAt: number;
   /** The moment the server built this data (ms). All "in 15 minutes" checks use a fresh clock in the browser. */
   now: number;
   views: Record<ApplicationStage, ApplicationView>;
-  /** Demo values used when the registration wizard has not run in this browser. */
-  defaultSummary: ApplicationSummary;
+  /** The registration answers shown in the summary box. */
+  summary: ApplicationSummary;
 }
 
 /** Loads the application page data. `now` is the moment the page is built (the browser gets it back as `data.now`, so both agree on "today"). */
+// Not connected yet: replace with the Supabase call described above.
 export async function getApplication(now: number = Date.now()): Promise<ApplicationData> {
-  // PROTOTYPE ONLY – remove before release
-  return { now, views: buildApplicationDemo(now), defaultSummary: buildDefaultSummary() };
+  void now;
+  return notConnected("getApplication");
 }
 
-/** Saves "I will attend" for a round. Production: RPC. The demo saves in the browser (see the component). */
+/** Saves "I will attend" for a round. */
+// Not connected yet: replace with the Supabase call described above.
 export async function confirmAttendance(roundId: string): Promise<void> {
-  void roundId; // PROTOTYPE ONLY – remove before release: the demo screens save the flag in browser storage instead.
-}
-
-/**
- * Demo dates (submitted, registered, Primary Round, reference ID).
- * `submittedIso` is the submit time saved by the registration wizard in this browser, when there is one.
- * Production: the server sends these for the signed-in startup.
- */
-export function getStartupDates(now: number, submittedIso?: string | null): StartupDemoDates {
-  // PROTOTYPE ONLY – remove before release
-  return buildStartupDemoDates(now, submittedIso);
+  void roundId;
+  return notConnected("confirmAttendance");
 }
 
 /** Readable names for the registration answers (same lists as registration step 3). Update both together. */

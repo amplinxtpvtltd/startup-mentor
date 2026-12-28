@@ -12,10 +12,8 @@
  *  - The meeting link (`joinUrl`) is sent only for sessions the startup registered for, and the Join button
  *    opens it only from 15 minutes before the start until the end.
  *  - Slides are private files served through short-lived signed links (System Design §8).
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake data / behaviour used until Supabase is connected.
-import { buildDemoBootCamp, demoJoinWaitlist, demoRegister } from "@/demo/startup/bootcampDemo";
+import { notConnected } from "@/lib/backend";
 
 /**
  * open        seats left, can register
@@ -59,18 +57,33 @@ export interface BootCampData {
   past: PastSession[];
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getBootCamp(): Promise<BootCampData> {
-  return buildDemoBootCamp(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getBootCamp");
 }
 
 /** Signs the startup up for a session (takes one seat). */
+// Not connected yet: replace with the Supabase call described above.
 export async function registerForSession(id: string): Promise<void> {
-  demoRegister(id); // PROTOTYPE ONLY – remove before release
+  void id;
+  return notConnected("registerForSession");
 }
 
 /** Puts the startup on the waitlist of a full session. */
+// Not connected yet: replace with the Supabase call described above.
 export async function joinSessionWaitlist(id: string): Promise<void> {
-  demoJoinWaitlist(id); // PROTOTYPE ONLY – remove before release
+  void id;
+  return notConnected("joinSessionWaitlist");
+}
+
+/**
+ * Short-lived signed link to the slide deck of a session the startup attended (private storage).
+ * The Slides button calls this and opens the link; it fails into the screen's error message until connected.
+ */
+// Not connected yet: replace with the Supabase call described above.
+export async function getSessionSlidesUrl(sessionId: string): Promise<string> {
+  void sessionId;
+  return notConnected("getSessionSlidesUrl");
 }
 
 /** End of a session (milliseconds). */

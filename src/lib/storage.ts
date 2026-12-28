@@ -10,16 +10,16 @@
  *  - Every key starts with "aeco." so our data never mixes with other sites' data.
  *  - Never store passwords, tokens, codes or other secrets here.
  *  - Real user data lives on the server. Browser storage is only for small
- *    screen conveniences, and for the demo data of the prototype
- *    (PROTOTYPE ONLY – remove before release).
+ *    screen conveniences (for example an unsent text draft), never as the
+ *    source of truth for profiles, requests, approvals or access.
  */
 
 const PREFIX = "aeco.";
 
 /**
  * Sent on `window` after every save or delete in THIS tab. The browser's own
- * "storage" event only fires in OTHER tabs, so screens that show saved values
- * (see `useStoredValue`) listen to this one too and update at once.
+ * "storage" event only fires in OTHER tabs, so a screen that shows a saved value
+ * can listen to this one too and update at once.
  */
 export const STORAGE_EVENT = "aeco:storage";
 

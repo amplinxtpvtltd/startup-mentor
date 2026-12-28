@@ -9,9 +9,8 @@ import type { MentorAccess, PortalNotification, PortalSession, PortalUser, Start
  *  - who is signed in (`user`) and their access state (`access`)
  *  - the notifications and which of them are read
  *
- * The layout puts a `PortalSessionProvider` around the pages. Production: the
- * layout (a server component) builds the session from the database and passes
- * it in. Prototype: `DemoPortalSession` builds a fake one.
+ * The layout (a server component) builds the session from the database with
+ * `getPortalSession` and passes it to a `PortalSessionProvider` around the pages.
  *
  * Pages read it with `usePortalSession()`, or the narrower
  * `useStartupSession()` / `useMentorSession()` when they belong to one portal.
@@ -30,6 +29,14 @@ interface PortalSessionValue {
 
 const PortalSessionContext = createContext<PortalSessionValue | null>(null);
 
+/**
+ * Saves the read list on the server without making the person wait (the screen has already updated).
+ * If the save fails, nothing breaks: the same notifications simply show as unread again on the next load.
+ */
+function saveRead(role: PortalSession["role"], readIds: string[]): void {
+  markNotificationsRead(role, readIds).catch(() => {});
+}
+
 export function PortalSessionProvider({ session, children }: { session: PortalSession; children: ReactNode }) {
   // Which notifications are read. Starts from the `read` flags the server sent.
   const [readIds, setReadIds] = useState<string[]>(() =>
@@ -41,7 +48,7 @@ export function PortalSessionProvider({ session, children }: { session: PortalSe
       setReadIds((current) => {
         if (current.includes(id)) return current;
         const next = [...current, id];
-        void markNotificationsRead(session.role, next); // save on the server (fire and forget; the screen already updated)
+        saveRead(session.role, next);
         return next;
       });
     },
@@ -51,7 +58,7 @@ export function PortalSessionProvider({ session, children }: { session: PortalSe
   const markAllRead = useCallback(() => {
     const next = session.notifications.map((n) => n.id);
     setReadIds(next);
-    void markNotificationsRead(session.role, next);
+    saveRead(session.role, next);
   }, [session.notifications, session.role]);
 
   const value = useMemo<PortalSessionValue>(() => {

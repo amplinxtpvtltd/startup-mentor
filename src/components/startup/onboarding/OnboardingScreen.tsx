@@ -6,10 +6,6 @@ import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { useStartupSession } from "@/lib/portal/session-context";
 import { ONBOARDING_DOCS, type OnboardingData, type OnboardingDocKey } from "@/lib/startup/onboarding";
-import { useStoredValue } from "@/lib/useStoredValue";
-// PROTOTYPE ONLY – remove before release: the demo reads progress and the submit time this browser saved.
-import { buildStartupDemoDates, SUBMITTED_AT_KEY } from "@/demo/startup/demoState";
-import { useDemoOnboarding } from "@/demo/startup/useDemoOnboarding";
 import { StartupRefCard } from "../StartupRefCard";
 import { OnboardingChecklist } from "./OnboardingChecklist";
 import { StatusCard } from "./StatusCards";
@@ -22,16 +18,15 @@ import { StatusCard } from "./StatusCards";
  * Header: title, "Step n of 4" pill, startup name and reference ID.
  * Body:   status card (one of four) and the 4-step checklist.
  *
- * PRODUCTION: the server sends the progress in `data` and the access state decides
- * whether this page opens at all (a startup below SELECTED is redirected). The
- * prototype reads both from the browser (`useDemoOnboarding`, the demo session).
+ * The server sends the progress and reference ID in `data`; the access state from
+ * the signed-in session decides whether the checklist opens. After an upload or
+ * submit the checklist refreshes the page so `data` shows the saved progress.
  */
 export function OnboardingScreen({ data }: { data: OnboardingData }) {
   const { user, access } = useStartupSession();
-  const progress = useDemoOnboarding(access, data.progress); // PROTOTYPE ONLY – remove before release
-  const submittedIso = useStoredValue<string | null>(SUBMITTED_AT_KEY, null); // PROTOTYPE ONLY – remove before release
-  const refId = submittedIso ? buildStartupDemoDates(data.preparedAt, submittedIso).refId : data.refId;
+  const { progress, refId } = data;
 
+  // The checklist only opens once AmpliNxt selected the startup.
   const open = access === "SELECTED" || access === "ONBOARDED";
   const stepThree = useRef<HTMLLIElement>(null);
   const inputs = useRef<Partial<Record<OnboardingDocKey, HTMLInputElement | null>>>({});

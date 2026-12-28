@@ -8,10 +8,10 @@ import { CraneArt } from "./art";
 
 /**
  * "We're making improvements" (Mentor PRD M-E4): shown while the portal is in maintenance. `backBy` is the end of the
- * maintenance window ("8:30 PM IST"). "Check again" shows "Checking…" briefly and reloads; PRODUCTION: the server
- * sends the person on once the portal is back.
+ * maintenance window ("8:30 PM IST"), or `null` when the team has not set a time. "Check again" shows "Checking…"
+ * briefly and reloads; PRODUCTION: the server sends the person on once the portal is back.
  */
-export function MaintenanceScreen({ backBy }: { backBy: string }) {
+export function MaintenanceScreen({ backBy }: { backBy: string | null }) {
   const [checking, setChecking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -27,7 +27,13 @@ export function MaintenanceScreen({ backBy }: { backBy: string }) {
           </div>
           <h1 className="text-headline-md text-text-heading mb-2">We&apos;re making improvements</h1>
           <p className="text-body-lg text-on-surface-variant mb-8">
-            AECO Collective will be back by <strong className="text-primary-container font-semibold whitespace-nowrap">{backBy}</strong>.
+            {backBy ? (
+              <>
+                AECO Collective will be back by <strong className="text-primary-container font-semibold whitespace-nowrap">{backBy}</strong>.
+              </>
+            ) : (
+              "AECO Collective will be back soon."
+            )}
           </p>
           <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
             <button

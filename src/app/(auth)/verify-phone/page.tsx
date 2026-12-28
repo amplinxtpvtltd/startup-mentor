@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { OtpScreen } from "@/components/auth/OtpScreen";
-import { maskPhone } from "@/lib/format";
 import { parseRole } from "@/lib/auth/role";
-// PROTOTYPE ONLY – remove before release: fake phone, fake code.
-import { DEMO_OTP_CODES, DEMO_PHONE } from "@/demo/authDemo";
+import { getCodeTarget } from "@/lib/auth/api";
 
 export const metadata: Metadata = { title: "Verify your phone number" };
 
@@ -22,6 +20,7 @@ export default async function VerifyPhonePage({
   const query = await searchParams;
   const role = parseRole(query.role);
   const flow = query.flow === "google" ? "google" : "email";
+  const maskedTarget = await getCodeTarget("phone"); // masked number from the server session
 
   return (
     <AuthShell role={role}>
@@ -29,8 +28,7 @@ export default async function VerifyPhonePage({
         kind="phone"
         role={role}
         flow={flow}
-        maskedTarget={maskPhone(DEMO_PHONE.countryCode, DEMO_PHONE.phone)} // PROTOTYPE ONLY – remove before release
-        defaultCode={DEMO_OTP_CODES.phone} // PROTOTYPE ONLY – remove before release
+        maskedTarget={maskedTarget}
       />
     </AuthShell>
   );

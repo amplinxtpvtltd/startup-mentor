@@ -3,16 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { saveOnboardingDraft, type MentorStep3Draft } from "@/lib/mentor/onboarding";
+import { EMPTY_STEP3, saveOnboardingDraft, type MentorStep3Draft } from "@/lib/mentor/onboarding";
 import { DOMAINS, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { readStored } from "@/lib/storage";
 import { useAutosave } from "@/lib/useAutosave";
 import { useMounted } from "@/lib/useMounted";
 // The chip look (a hidden tick box inside a label) is shared with the Startup registration's Category step.
 import chipStyles from "@/components/startup/register/step3.module.css";
-// PROTOTYPE ONLY – remove before release: prefilled values and the browser-kept draft.
-import { DEMO_STEP3, onboardingKey } from "@/demo/mentor/onboardingDemo";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
 const saveStep3 = (data: MentorStep3Draft) => saveOnboardingDraft("step3", data);
@@ -34,7 +31,7 @@ const tidy = (text: string, max: number) => text.replace(/\s+/g, " ").trim().sli
 type Errors = { domains?: boolean; other?: boolean; skills?: boolean };
 
 /** Step 3 of the Mentor onboarding: Expertise (Mentor PRD M-11). */
-export function Step3Form({ serverDraft, demoErrors }: { serverDraft: MentorStep3Draft | null; demoErrors: boolean }) {
+export function Step3Form({ serverDraft }: { serverDraft: MentorStep3Draft | null }) {
   const mounted = useMounted();
   if (!mounted) {
     return (
@@ -43,7 +40,7 @@ export function Step3Form({ serverDraft, demoErrors }: { serverDraft: MentorStep
       </MentorWizardFrame>
     );
   }
-  return <Step3Editor serverDraft={serverDraft} demoErrors={demoErrors} />;
+  return <Step3Editor serverDraft={serverDraft} />;
 }
 
 /** A selectable chip: a hidden tick box inside a label. Ticked = navy with a check mark. */
@@ -62,18 +59,14 @@ function Chip({ name, id, label, checked, onChange }: { name: string; id: string
   );
 }
 
-function Step3Editor({ serverDraft, demoErrors }: { serverDraft: MentorStep3Draft | null; demoErrors: boolean }) {
+function Step3Editor({ serverDraft }: { serverDraft: MentorStep3Draft | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<MentorStep3Draft>(() => {
-    const start = readStored<MentorStep3Draft | null>(onboardingKey("step3"), null) ?? serverDraft ?? DEMO_STEP3;
-    // PROTOTYPE ONLY – remove before release: ?demo=errors shows screen 11a (no domain, one skill).
-    return demoErrors ? { ...start, domains: [], skills: ["Pricing"] } : start;
-  });
-  const [errors, setErrors] = useState<Errors>(() => (demoErrors ? { domains: true, skills: true } : {}));
+  const [form, setForm] = useState<MentorStep3Draft>(() => serverDraft ?? EMPTY_STEP3);
+  const [errors, setErrors] = useState<Errors>({});
   const [skillText, setSkillText] = useState("");
   const [otherText, setOtherText] = useState("");
   const [otherMessage, setOtherMessage] = useState("Add at least 1 other domain.");
-  const [skillsMessage, setSkillsMessage] = useState(demoErrors ? "Add at least 3 skills (1 of 3 added)." : "Add at least 3 skills.");
+  const [skillsMessage, setSkillsMessage] = useState("Add at least 3 skills.");
   const { saving, savedAt } = useAutosave(saveStep3, form);
   const skillInput = useRef<HTMLInputElement>(null);
   const otherInput = useRef<HTMLInputElement>(null);

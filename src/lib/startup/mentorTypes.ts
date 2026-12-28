@@ -37,3 +37,10 @@ export interface ModelBadge {
   /** Classes for the small dot. */
   dotClassName: string;
 }
+
+/** Badge colours (PRD S-13): Pro bono green, Paid blue, Equity purple. The look lives in the app; the model key comes from the server. */
+export const MODEL_BADGES: Record<EngagementModel, ModelBadge> = {
+  probono: { label: "Pro bono", className: "bg-status-success/10 text-status-success", dotClassName: "bg-status-success" },
+  paid: { label: "Paid", className: "bg-surface-container-high text-primary-container", dotClassName: "bg-primary-container" },
+  equity: { label: "Equity", className: "bg-purple-50 text-purple-700", dotClassName: "bg-purple-600" },
+};

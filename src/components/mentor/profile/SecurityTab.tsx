@@ -55,9 +55,9 @@ function PasswordBox({ id, label, value, onChange, autoComplete, describedBy, in
 /**
  * "Login & security" tab (Mentor PRD M-26, screen 26c): how the mentor signs in, and, for an email-and-password
  * account, a form to change the password (same rules as signup). A Google account has no password here.
- * `google` and `demo` are the prototype's ?demo= switches (PROTOTYPE ONLY – remove before release).
+ * `google` is true when the server says the mentor signs in with Google (profile contact `signInMethod`).
  */
-export function SecurityTab({ email, google, demo }: { email: string; google: boolean; demo?: string }) {
+export function SecurityTab({ email, google }: { email: string; google: boolean }) {
   const { showToast } = useToast();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -78,7 +78,13 @@ export function SecurityTab({ email, google, demo }: { email: string; google: bo
     const first = found.current ? "pw-current" : found.next ? "pw-new" : found.confirm ? "pw-confirm" : null;
     if (first) return document.getElementById(first)?.focus();
     // The server checks the current password, rate-limits attempts and logs the change.
-    const problem = await changePassword(current, next, demo);
+    // A failed request (network, or backend not connected) shows under the current-password box.
+    let problem: string | null;
+    try {
+      problem = await changePassword(current, next);
+    } catch {
+      problem = "We couldn't update your password. Please try again.";
+    }
     if (problem) {
       setErrors({ current: problem });
       return document.getElementById("pw-current")?.focus();

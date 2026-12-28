@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
@@ -71,6 +72,7 @@ export function PastTab({ sessions, mentors, feedback }: { sessions: PastMentori
 
 function RatingBox({ session, mentor, saved }: { session: PastMentoringSession; mentor: MentorSummary | undefined; saved: SessionFeedback | undefined }) {
   const { showToast } = useToast();
+  const router = useRouter();
   const [stars, setStars] = useState(saved?.stars ?? 0);
   const [text, setText] = useState(saved?.text ?? "");
   const [error, setError] = useState(false);
@@ -87,6 +89,9 @@ function RatingBox({ session, mentor, saved }: { session: PastMentoringSession; 
     try {
       await submitSessionFeedback(session.id, { stars, text });
       showToast("Thanks. Your feedback was sent to AmpliNxt.");
+      router.refresh(); // load the saved rating from the server
+    } catch {
+      showToast("We could not send your feedback. Please try again.", "error");
     } finally {
       setBusy(false);
     }

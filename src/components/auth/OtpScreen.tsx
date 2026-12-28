@@ -19,7 +19,7 @@ import {
 } from "@/lib/auth/routes";
 import { OTP_LENGTH } from "@/lib/validation";
 import { CardBand, HeroIcon, ScreenTitle } from "./AuthShell";
-import { emptyOtp, otpFromString, OtpInput, otpToString } from "./OtpInput";
+import { emptyOtp, OtpInput, otpToString } from "./OtpInput";
 import { ResendTimer } from "./ResendTimer";
 import { StepIndicator, type StepFlow } from "./StepIndicator";
 
@@ -76,7 +76,7 @@ const SCREENS: Record<OtpScreenKind, ScreenConfig> = {
  * The browser never knows the right code: `verifyOtp` asks the server.
  * The attempt count and the 15 minute lock are kept by the server too.
  *
- * `maskedTarget` is the already-hidden email or phone ("p***@example.com").
+ * `maskedTarget` is the already-hidden email or phone ("p***@company.com").
  * `flow` (phone screen only) says whether the person came from Google signup.
  */
 export function OtpScreen({
@@ -84,19 +84,16 @@ export function OtpScreen({
   role,
   maskedTarget,
   flow = "email",
-  defaultCode,
 }: {
   kind: OtpScreenKind;
   role: Role;
   maskedTarget: string;
   flow?: SignupFlow;
-  /** Prefilled code (demo only). Leave out in production. */
-  defaultCode?: string;
 }) {
   const router = useRouter();
   const screen = SCREENS[kind];
 
-  const [digits, setDigits] = useState<string[]>(defaultCode ? otpFromString(defaultCode) : emptyOtp());
+  const [digits, setDigits] = useState<string[]>(emptyOtp());
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);

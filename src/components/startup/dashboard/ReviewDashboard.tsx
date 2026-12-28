@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useOpenNotifications } from "@/components/portal/portal-ui";
@@ -8,9 +9,6 @@ import { daysUntilIst, formatDayDate, formatDayMonth, formatDayOfMonth, formatMo
 import { startupRoutes } from "@/lib/portal/routes";
 import { usePortalSession, useStartupSession } from "@/lib/portal/session-context";
 import { confirmPrimaryRoundAttendance, type ReviewDashboard as ReviewData } from "@/lib/startup/dashboard";
-import { useStoredValue } from "@/lib/useStoredValue";
-// PROTOTYPE ONLY – remove before release: the demo remembers the confirmation in this browser.
-import { ATTENDANCE_CONFIRMED_KEY } from "@/demo/startup/dashboardDemo";
 import { StatusTracker, type TrackerStage } from "./StatusTracker";
 import { NotificationsCard } from "./NotificationsCard";
 
@@ -31,15 +29,24 @@ export function ReviewDashboard({ data }: { data: ReviewData }) {
   const openNotifications = useOpenNotifications();
   const { notifications } = usePortalSession();
 
-  // Confirmed = the server says so, or (demo only) this browser remembers it.
-  const confirmedInBrowser = useStoredValue<boolean>(ATTENDANCE_CONFIRMED_KEY, false); // PROTOTYPE ONLY – remove before release
-  const [confirming, setConfirming] = useState(false);
-  const confirmed = data.attendanceConfirmed || confirmedInBrowser;
+  const router = useRouter();
 
+  // Confirmed = the server says so, or the server just accepted the click on this visit.
+  const [justConfirmed, setJustConfirmed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState(false);
+  const confirmed = data.attendanceConfirmed || justConfirmed;
+
+  /** Records attendance on the server, then reloads the page data so every card agrees. */
   async function handleConfirm() {
     setConfirming(true);
+    setConfirmError(false);
     try {
       await confirmPrimaryRoundAttendance();
+      setJustConfirmed(true);
+      router.refresh();
+    } catch {
+      setConfirmError(true); // shown under the button; the person can try again
     } finally {
       setConfirming(false);
     }
@@ -132,6 +139,11 @@ export function ReviewDashboard({ data }: { data: ReviewData }) {
               {confirmed && (
                 <p className="mt-2 text-body-sm text-status-success">
                   Attendance confirmed. The Join link opens 15 minutes before the start, under Application &amp; Selection.
+                </p>
+              )}
+              {confirmError && (
+                <p role="alert" className="mt-2 text-body-sm text-status-error">
+                  Could not confirm your attendance. Please try again.
                 </p>
               )}
             </div>

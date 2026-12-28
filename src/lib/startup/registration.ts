@@ -6,16 +6,15 @@
  *   5 Documents       6 Contact & consent  7 Review & submit
  *
  * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getRegistrationDraft: read the `startups` row (registration data of the 7 steps) of the signed-in founder.
+ *  - getRegistrationDrafts: read the `startups` row (registration data of the 7 steps) of the signed-in founder.
  *  - saveRegistrationDraft: save one step's draft (upsert). The server validates it again (required fields,
  *    lengths, https links, file type and size) and only a founder in state REGISTERING may save.
  *  - submitApplication: server function. Checks every step is complete, sets status SUBMITTED, creates the
  *    reference ID, sends the receipt email, and audits it. Nobody can edit the answers directly afterwards.
+ *  - getSubmissionReceipt: the submitted `startups` row: reference ID, submit time, startup name and the receipt e-mail.
  *  - Files (logo, pitch deck, company documents) go to private storage; only names and sizes are kept in a draft.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake behaviour used until Supabase is connected.
-import { DEMO_ACCOUNT, demoSaveDraft, demoSubmitRegistration } from "@/demo/startup/registrationDemo";
+import { notConnected } from "@/lib/backend";
 
 /** The names of the 7 steps, in order. */
 export const WIZARD_STEPS = ["Basic details", "Founders & team", "Category", "Business profile", "Documents", "Contact & consent", "Review & submit"] as const;
@@ -111,17 +110,33 @@ export interface VerifiedAccount {
   phone: string;
 }
 
+/**
+ * Blank drafts: what each step starts from when the server has no saved draft yet.
+ * Every field is empty, so a new founder types everything themselves.
+ */
+export const EMPTY_STEP1: Step1Draft = { startupName: "", foundedYear: "", hqCity: "", hqState: "", website: "", linkedin: "" };
+export const EMPTY_FOUNDER: FounderDraft = { name: "", role: "", email: "", phone: "", linkedin: "" };
+export const EMPTY_STEP2: Step2Draft = { founders: [EMPTY_FOUNDER], teamSize: "", members: [] };
+export const EMPTY_STEP3: Step3Draft = { category: "", domains: [], stage: "", funding: "" };
+export const EMPTY_STEP4: Step4Draft = { problem: "", solution: "", customer: "", model: "", traction: "", valuation: "", competitors: [] };
+export const EMPTY_STEP5: Step5Draft = {};
+export const EMPTY_STEP6: Step6Draft = { contactPerson: "", consentShare: false, consentInvestors: false, consentComms: false, consentNewsletter: false };
+
 export const MAX_FOUNDERS = 6;
 export const MAX_MEMBERS = 10;
 
 /** Reads the verified email and mobile of the signed-in founder. PRODUCTION: from the server session, never from the page. */
+// Not connected yet: replace with the Supabase call described above.
 export async function getVerifiedAccount(): Promise<VerifiedAccount> {
-  return DEMO_ACCOUNT; // PROTOTYPE ONLY – remove before release
+  return notConnected("getVerifiedAccount");
 }
 
 /** Saves one step's draft. `step` is 1 to 7. */
+// Not connected yet: replace with the Supabase call described above.
 export async function saveRegistrationDraft(step: number, data: unknown): Promise<void> {
-  demoSaveDraft(step, data); // PROTOTYPE ONLY – remove before release
+  void step;
+  void data;
+  return notConnected("saveRegistrationDraft");
 }
 
 /** All six saved steps together (what the review screen shows and what Submit sends). */
@@ -134,13 +149,44 @@ export interface RegistrationDrafts {
   step6: Step6Draft;
 }
 
+/** Blank drafts for all six steps: the review screen shows these (every mandatory item missing) until the server sends the saved ones. */
+export const EMPTY_DRAFTS: RegistrationDrafts = { step1: EMPTY_STEP1, step2: EMPTY_STEP2, step3: EMPTY_STEP3, step4: EMPTY_STEP4, step5: EMPTY_STEP5, step6: EMPTY_STEP6 };
+
+/**
+ * Reads the drafts the founder saved so far, so the wizard can resume (also from another device).
+ * Returns null when nothing was saved yet. Steps not reached yet are left blank by the screens.
+ */
+// Not connected yet: replace with the Supabase call described above.
+export async function getRegistrationDrafts(): Promise<RegistrationDrafts | null> {
+  return notConnected("getRegistrationDrafts");
+}
+
 /**
  * Submits the application (PRD S-07 -> S-08).
  * PRODUCTION: POST to the server, which re-checks every mandatory field, stores the application,
  * issues the reference ID, e-mails the receipt, and returns { submittedAt }. Never trust this screen's own check.
  */
+// Not connected yet: replace with the Supabase call described above.
 export async function submitRegistration(drafts: RegistrationDrafts): Promise<void> {
-  demoSubmitRegistration(drafts); // PROTOTYPE ONLY – remove before release
+  void drafts;
+  return notConnected("submitRegistration");
+}
+
+/** What the "Application submitted" screen shows. All of it comes from the server's record of the submission. */
+export interface SubmissionReceipt {
+  /** Where the receipt e-mail was sent. */
+  accountEmail: string;
+  startupName: string;
+  /** Reference ID issued by the server. */
+  refId: string;
+  /** When the application was submitted (milliseconds, UTC). */
+  submittedAt: number;
+}
+
+/** Reads the receipt of the signed-in founder's submitted application. */
+// Not connected yet: replace with the Supabase call described above.
+export async function getSubmissionReceipt(): Promise<SubmissionReceipt> {
+  return notConnected("getSubmissionReceipt");
 }
 
 /** Founded-year choices: this year down to 2000, then "Before 2000". */

@@ -8,9 +8,6 @@ import { DAY } from "@/lib/datetime";
 import { formatDateGb } from "@/lib/mentor/format";
 import type { Assignment, AssignmentStatus, MentorData, MentorStartup } from "@/lib/mentor/types";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: the capacity the demo mentor saved in this browser.
-import { readCapacity } from "@/demo/mentor/mentorStore";
 
 type TabId = AssignmentStatus;
 
@@ -52,13 +49,12 @@ const StageBadge = ({ stage }: { stage: string }) => <span className="inline-fle
  * The mentor never accepts or declines here: AmpliNxt does the matching.
  */
 export function RequestsScreen({ data, initialTab }: { data: MentorData; initialTab: TabId }) {
-  const mounted = useMounted();
   const [tab, setTab] = useState<TabId>(initialTab);
   const [query, setQuery] = useState("");
   const now = data.now;
 
   // Capacity: startups assigned now (not ended) against the maximum set in Profile.
-  const capacity = mounted ? readCapacity() : 4; // PROTOTYPE ONLY – remove before release (server value)
+  const capacity = data.capacity; // from the server
   const used = data.assignments.filter((a) => a.status !== "ended").length;
   const left = Math.max(0, capacity - used);
   const percent = Math.min(100, Math.round((used / capacity) * 100));

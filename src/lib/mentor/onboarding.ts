@@ -9,10 +9,8 @@
  * ---- Before go-live (PRODUCTION: replace each body) ----
  *  - saveOnboardingDraft: PUT the draft of one step to the server (it stays on the server, not in the browser).
  *  - getOnboardingAccount: the name, phone and signup organisation from the signed-in account.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: drafts are kept in browser storage in the demo.
-import { demoAccount, demoSaveDraft, demoSubmit } from "@/demo/mentor/onboardingDemo";
+import { notConnected } from "@/lib/backend";
 import { mentorRoutes } from "@/lib/portal/routes";
 
 export const ONBOARDING_STEPS = ["Personal", "Professional", "Expertise", "Download", "Sign", "Upload & submit"] as const;
@@ -47,6 +45,11 @@ export interface MentorStep3Draft {
   stages: string[];
 }
 
+/** Empty starting values of steps 1 to 3 (used until the server sends a saved draft). */
+export const EMPTY_STEP1: MentorStep1Draft = { fullName: "", city: "", state: "", linkedin: "" };
+export const EMPTY_STEP2: MentorStep2Draft = { designation: "", organisation: "", experience: "", bio: "" };
+export const EMPTY_STEP3: MentorStep3Draft = { domains: [], otherDomains: [], skills: [], stages: [] };
+
 /** The signed-in account's details from signup (shown read-only). */
 export interface OnboardingAccount {
   fullName: string;
@@ -63,12 +66,26 @@ export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/png", "image/jpeg"];
 
 /** Saves one step's draft. `key` is "step1", "step2", "step3", "step5" or "step7". */
+// Not connected yet: replace with the Supabase call described above.
 export async function saveOnboardingDraft(key: string, data: unknown): Promise<void> {
-  demoSaveDraft(key, data); // PROTOTYPE ONLY – remove before release
+  void key;
+  void data;
+  return notConnected("saveOnboardingDraft");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getOnboardingAccount(): Promise<OnboardingAccount> {
-  return demoAccount(); // PROTOTYPE ONLY – remove before release
+  return notConnected("getOnboardingAccount");
+}
+
+/**
+ * Gets a short-lived signed link to download one agreement template (NDA or MoA) from private storage.
+ * PRODUCTION: the server checks the mentor is signed in and returns a link that expires in minutes.
+ */
+// Not connected yet: replace with the Supabase call described above.
+export async function getAgreementDownloadUrl(doc: "nda" | "moa"): Promise<string> {
+  void doc;
+  return notConnected("getAgreementDownloadUrl");
 }
 
 /** The two signed copies uploaded in step 7: only the name and size are kept (the file goes to private storage). */
@@ -78,10 +95,34 @@ export interface SignedCopy {
 }
 export type MentorStep7Draft = { nda: SignedCopy | null; moa: SignedCopy | null };
 
+/** What the mentor saved in the earlier steps, for the review page (step 7). Every value comes from the server. */
+export interface OnboardingAnswers {
+  step1: MentorStep1Draft;
+  step2: MentorStep2Draft;
+  step3: MentorStep3Draft;
+  /** Step 4 and 5: which agreements were downloaded and whether the mentor confirmed signing. */
+  step5: { downloaded: { nda: boolean; moa: boolean }; signed: boolean };
+  step7: MentorStep7Draft;
+}
+
+/** Loads everything the mentor saved in steps 1 to 7. */
+// Not connected yet: replace with the Supabase call described above.
+export async function getOnboardingAnswers(): Promise<OnboardingAnswers> {
+  return notConnected("getOnboardingAnswers");
+}
+
+/** Gets a short-lived signed link to preview a signed copy the mentor uploaded (private storage). */
+// Not connected yet: replace with the Supabase call described above.
+export async function getSignedCopyUrl(doc: "nda" | "moa"): Promise<string> {
+  void doc;
+  return notConnected("getSignedCopyUrl");
+}
+
 /**
  * Sends the onboarding for AmpliNxt's approval (M-14). PRODUCTION: POST to the server, which re-checks every rule,
  * sets the status to "pending approval" and notifies AmpliNxt. The browser never decides the status.
  */
+// Not connected yet: replace with the Supabase call described above.
 export async function submitOnboarding(): Promise<void> {
-  demoSubmit(); // PROTOTYPE ONLY – remove before release
+  return notConnected("submitOnboarding");
 }

@@ -14,11 +14,11 @@ export const IST_OFFSET = 330 * MINUTE;
 const IST = "Asia/Kolkata";
 
 /**
- * The moment at `hh:mm` IST, `days` days from today (IST calendar day).
- * Example: istAt(2, 17, 30) = the day after tomorrow at 5:30 PM IST.
- * Used mostly to make demo dates that never look old.
+ * The moment at `hh:mm` IST, `days` IST calendar days after the day that contains `now`.
+ * Example: istAt(1, 0, 0) = midnight IST at the start of tomorrow.
+ * Used below to find IST day boundaries (daysUntilIst, isTodayIst). Internal to this file.
  */
-export function istAt(days: number, hh: number, mm: number, now: number = Date.now()): number {
+function istAt(days: number, hh: number, mm: number, now: number = Date.now()): number {
   const shifted = new Date(now + IST_OFFSET); // shift so the UTC getters read IST wall-clock values
   return Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + days, hh, mm) - IST_OFFSET;
 }

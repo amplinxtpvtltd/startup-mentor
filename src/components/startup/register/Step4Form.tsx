@@ -4,12 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
-import { BUSINESS_TEXT_FIELDS, MAX_COMPETITORS, saveRegistrationDraft, type Step4Draft } from "@/lib/startup/registration";
-import { readStored } from "@/lib/storage";
+import { BUSINESS_TEXT_FIELDS, EMPTY_STEP4, MAX_COMPETITORS, saveRegistrationDraft, type Step4Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled values and the browser-kept draft.
-import { DEMO_STEP4, draftKey } from "@/demo/startup/registrationDemo";
 import { WizardFrame } from "./WizardFrame";
 
 const saveStep4 = (data: Step4Draft) => saveRegistrationDraft(4, data);
@@ -31,20 +27,12 @@ function valuationWords(digits: string): string {
 
 /** Step 4 of the registration wizard: Business profile (Startup PRD S-07). */
 export function Step4Form({ serverDraft }: { serverDraft: Step4Draft | null }) {
-  const mounted = useMounted();
-  if (!mounted) {
-    return (
-      <WizardFrame step={4} title={TITLE} subtitle={SUBTITLE} saving={false} spaced6>
-        <div className="h-96" aria-hidden="true" />
-      </WizardFrame>
-    );
-  }
   return <Step4Editor serverDraft={serverDraft} />;
 }
 
 function Step4Editor({ serverDraft }: { serverDraft: Step4Draft | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<Step4Draft>(() => readStored<Step4Draft | null>(draftKey(4), null) ?? serverDraft ?? DEMO_STEP4);
+  const [form, setForm] = useState<Step4Draft>(() => serverDraft ?? EMPTY_STEP4); // the server's saved draft, or blank answers
   const [tagText, setTagText] = useState("");
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const { saving, failed } = useAutosave(saveStep4, form);

@@ -2,8 +2,9 @@
  * Auth API: the ONE place where the auth screens talk to the backend.
  *
  * Screens call only these functions and never know how they work.
- * Today every function calls the fake demo backend (`@/demo/fakeAuth`) so the
- * screens can be designed and reviewed without a server.
+ * No backend is connected yet: every function below is a stub that calls
+ * `notConnected(...)` and throws until the real Supabase code is written.
+ * Each screen already catches that error and shows its normal error message.
  *
  * ---- Before go-live (PRODUCTION: replace each body) ----
  *  - Use the Supabase Auth client from `@/lib/supabase` (added in the backend step).
@@ -12,16 +13,12 @@
  *    so the "wrong role" message never reveals whether an email exists.
  *  - Lockout counters and the risk check (new device) run on the server (Redis).
  *  - Never log passwords, codes or tokens.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-import {
-  dashboardPath,
-  completeSignupPath,
-  type SignupFlow,
-} from "./routes";
+import type { SignupFlow } from "./routes";
 import type { Role } from "./role";
 import type {
   EmailSignupInput,
+  GoogleProfile,
   GoogleResult,
   GoogleSignupInput,
   LoginResult,
@@ -29,33 +26,37 @@ import type {
   OtpResult,
   SignupResult,
 } from "./types";
-// PROTOTYPE ONLY – remove before release: fake backend used until Supabase is connected.
-import * as fake from "@/demo/fakeAuth";
+import { notConnected } from "@/lib/backend";
 
 /** Email + password login. `role` is the switch value the person chose. */
 export async function login(input: { role: Role; email: string; password: string }): Promise<LoginResult> {
-  return fake.login(input); // PROTOTYPE ONLY – remove before release
+// Not connected yet: replace with the Supabase call described above.
+  void input;
+  return notConnected("login");
 }
 
 /**
  * "Continue with Google" / "Sign up with Google".
  * Production: starts the Google OAuth redirect (the browser leaves the page).
- * Prototype: returns the next page straight away.
  */
 export async function continueWithGoogle(input: { role: Role; intent: "login" | "signup" }): Promise<GoogleResult> {
-  // PROTOTYPE ONLY – remove before release: skips Google and goes straight on.
-  return { next: input.intent === "login" ? dashboardPath(input.role) : completeSignupPath(input.role) };
+// Not connected yet: replace with the Supabase call described above.
+  void input;
+  return notConnected("continueWithGoogle");
 }
 
 /** Creates an account from the email signup form. The role is stored on the account and cannot be changed later. */
 export async function registerWithEmail(input: EmailSignupInput): Promise<SignupResult> {
-  return fake.registerWithEmail(input); // PROTOTYPE ONLY – remove before release
+// Not connected yet: replace with the Supabase call described above.
+  void input;
+  return notConnected("registerWithEmail");
 }
 
 /** Saves the phone number and consent for a Google signup. The page after this is the phone code check. */
 export async function completeGoogleSignup(input: GoogleSignupInput): Promise<{ next: SignupFlow }> {
-  void input; // PROTOTYPE ONLY – remove before release: nothing to save yet
-  return { next: "google" };
+// Not connected yet: replace with the Supabase call described above.
+  void input;
+  return notConnected("completeGoogleSignup");
 }
 
 /** Checks a 6-digit code. The page never knows the right code; the server decides. */
@@ -65,12 +66,16 @@ export async function verifyOtp(input: {
   /** Login code only: remember this device for 30 days so the code is not asked again. */
   rememberDevice?: boolean;
 }): Promise<OtpResult> {
-  return fake.verifyOtp(input); // PROTOTYPE ONLY – remove before release
+// Not connected yet: replace with the Supabase call described above.
+  void input;
+  return notConnected("verifyOtp");
 }
 
 /** Sends a fresh code (the old one stops working). */
 export async function resendOtp(kind: OtpKind): Promise<void> {
-  void kind; // PROTOTYPE ONLY – remove before release: nothing is sent
+// Not connected yet: replace with the Supabase call described above.
+  void kind;
+  return notConnected("resendOtp");
 }
 
 /**
@@ -79,10 +84,31 @@ export async function resendOtp(kind: OtpKind): Promise<void> {
  * so nobody can use this form to find out who is registered.
  */
 export async function requestPasswordReset(email: string): Promise<void> {
-  void email; // PROTOTYPE ONLY – remove before release: nothing is sent
+// Not connected yet: replace with the Supabase call described above.
+  void email;
+  return notConnected("requestPasswordReset");
 }
 
 /** Forgot password, last step: saves the new password after the code was accepted. */
 export async function resetPassword(newPassword: string): Promise<void> {
-  void newPassword; // PROTOTYPE ONLY – remove before release: nothing is saved
+// Not connected yet: replace with the Supabase call described above.
+  void newPassword;
+  return notConnected("resetPassword");
+}
+
+/**
+ * The already-masked email or phone a code was sent to ("p***@company.com"), read from the
+ * signup / login session on the server. Never taken from the page address.
+ * Phone codes: the server returns the masked number; email and login codes: the masked email.
+ */
+export async function getCodeTarget(kind: Exclude<OtpKind, "reset">): Promise<string> {
+// Not connected yet: replace with the Supabase call described above.
+  void kind;
+  return notConnected("getCodeTarget");
+}
+
+/** The Google name and email of the person who just signed in with Google (for "Complete signup"). Read from the server session. */
+export async function getGoogleProfile(): Promise<GoogleProfile> {
+// Not connected yet: replace with the Supabase call described above.
+  return notConnected("getGoogleProfile");
 }

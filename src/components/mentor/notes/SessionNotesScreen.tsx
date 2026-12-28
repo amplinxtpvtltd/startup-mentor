@@ -12,8 +12,6 @@ import { clearDraft, readDraft, writeDraft, type NotesDraft } from "@/lib/mentor
 import { appendNotes, cleanNotesHtml, notesText, parseNotes } from "@/lib/mentor/notesHtml";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: notes and ratings the demo mentor saved in this browser.
-import { mergeSavedFeedback, mergeSavedNotes } from "@/demo/mentor/mentorStore";
 import { FeedbackCard } from "./FeedbackCard";
 import { NotesView } from "./NotesView";
 
@@ -50,18 +48,18 @@ function Frame({ children }: { children: React.ReactNode }) {
  * Session notes (Mentor PRD M-20 / M-23): the notes the mentor writes after a session, shared with the
  * startup, and the mentor's private rating of the startup. Notes can only be added once the session has ended.
  */
-export function SessionNotesScreen({ detail, demoFailFirstSave = false }: { detail: SessionDetail; demoFailFirstSave?: boolean }) {
+export function SessionNotesScreen({ detail }: { detail: SessionDetail }) {
   const mounted = useMounted();
-  // The notes and the rating of the demo mentor live in this browser, so the screen draws after the page has loaded.
+  // The unsaved draft lives in this browser, so the screen draws after the page has loaded.
   if (!mounted) return <Frame>{null}</Frame>;
-  return <LoadedScreen detail={detail} demoFailFirstSave={demoFailFirstSave} />;
+  return <LoadedScreen detail={detail} />;
 }
 
-function LoadedScreen({ detail, demoFailFirstSave }: { detail: SessionDetail; demoFailFirstSave: boolean }) {
+function LoadedScreen({ detail }: { detail: SessionDetail }) {
   const { startup, assignmentId } = detail;
   const sid = detail.session.id;
-  // PROTOTYPE ONLY – remove before release: apply the notes and the rating this browser saved.
-  const [session, setSession] = useState(() => mergeSavedFeedback(mergeSavedNotes([detail.session])[0] ?? detail.session));
+  // Starts from what the server sent; after a good save the notes are updated here so the page shows them at once.
+  const [session, setSession] = useState(detail.session);
   const endsAt = session.start + session.minutes * MINUTE;
 
   if (session.cancelled) return <Frame><Message icon="event_busy" title="This session was cancelled" text={session.cancelled.reason} /></Frame>;
@@ -113,8 +111,6 @@ function LoadedScreen({ detail, demoFailFirstSave }: { detail: SessionDetail; de
         sessionId={sid}
         startupName={startup.name}
         saved={{ notes: !!session.notes, html: session.notesHtml ?? "", savedAt: session.notesSavedAt }}
-        demoHtml={session.demoDraft?.html}
-        demoFailFirstSave={demoFailFirstSave}
         onSaved={(html, savedAt) => setSession((current) => ({ ...current, notes: true, notesHtml: html, notesSavedAt: savedAt }))}
       >
         {/* The feedback card sits between the notes and the sticky save bar. */}
@@ -143,16 +139,12 @@ function NotesSection({
   sessionId,
   startupName,
   saved,
-  demoHtml,
-  demoFailFirstSave,
   onSaved,
   children,
 }: {
   sessionId: string;
   startupName: string;
   saved: { notes: boolean; html: string; savedAt?: number };
-  demoHtml?: string;
-  demoFailFirstSave: boolean;
   onSaved: (html: string, savedAt: number) => void;
   children: React.ReactNode;
 }) {
@@ -160,20 +152,11 @@ function NotesSection({
   const editor = useRef<HTMLDivElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const failNext = useRef(demoFailFirstSave); // PROTOTYPE ONLY – remove before release: ?demo=savefail makes the first save fail
   const focusEditor = useRef(false);
   const focusEdit = useRef(false);
 
-  // Start from the saved draft; PROTOTYPE ONLY – remove before release: with no draft and no saved notes, the demo notes fill the editor.
-  const [initial] = useState(() => {
-    let draft: NotesDraft | null = readDraft(sessionId);
-    let demoFilled = false;
-    if (!draft && !saved.notes && demoHtml) {
-      draft = { html: demoHtml, at: Date.now() };
-      demoFilled = true;
-    }
-    return { draft, demoFilled };
-  });
+  // Start from the draft kept on this device, if there is one.
+  const [initial] = useState(() => ({ draft: readDraft(sessionId) as NotesDraft | null }));
   const [draft, setDraft] = useState<NotesDraft | null>(initial.draft);
   const [mode, setMode] = useState<Mode>(saved.notes && !initial.draft ? "read" : "edit");
   // What the editor is filled with when edit mode opens (the key makes the same text load again after Discard).
@@ -183,11 +166,9 @@ function NotesSection({
   const [saveFailed, setSaveFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draftLabel, setDraftLabel] = useState<{ text: string; ok: boolean }>(() =>
-    initial.draft && initial.demoFilled
-      ? { text: "Demo notes filled in · edit them or save", ok: false }
-      : initial.draft
-        ? { text: `Unsaved draft restored · ${formatClock(initial.draft.at)}`, ok: true }
-        : { text: saved.notes ? "Editing saved notes" : "Not saved yet", ok: false },
+    initial.draft
+      ? { text: `Unsaved draft restored · ${formatClock(initial.draft.at)}`, ok: true }
+      : { text: saved.notes ? "Editing saved notes" : "Not saved yet", ok: false },
   );
   const [pressed, setPressed] = useState<Record<Format, boolean>>({ bold: false, italic: false, insertUnorderedList: false, insertOrderedList: false });
 
@@ -302,11 +283,6 @@ function NotesSection({
     clearTimeout(draftTimer.current);
     setSaving(true);
     try {
-      // PROTOTYPE ONLY – remove before release: ?demo=savefail makes the first save fail so the error state (screen 20a) can be seen.
-      if (failNext.current) {
-        failNext.current = false;
-        throw new Error("demo save failure");
-      }
       const savedAt = await saveSessionNotes(sessionId, html);
       setSaveFailed(false);
       clearDraft(sessionId);

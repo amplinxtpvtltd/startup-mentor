@@ -1,19 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { useToast } from "@/components/ui/Toast";
 import { AddToCalendar } from "@/components/mentor/AddToCalendar";
 import { MINUTE } from "@/lib/datetime";
+import { getStartupDeckUrl } from "@/lib/mentor/api";
 import { MENTOR_SUPPORT_EMAIL } from "@/lib/mentor/config";
 import { formatClock, formatDateGb } from "@/lib/mentor/format";
 import type { RequestDetail, RequestStatus } from "@/lib/mentor/request";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { safeHttpsUrl } from "@/lib/safeUrl";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: notes saved in this browser and a placeholder deck PDF.
-import { buildDemoPdf } from "@/demo/downloadPdf";
-import { mergeSavedNotes } from "@/demo/mentor/mentorStore";
 
 /** Join turns on this long before the start (PRD M-19). */
 const JOIN_EARLY = 15 * MINUTE;
@@ -38,7 +36,7 @@ const BADGE: Record<RequestStatus, [string, string]> = {
  */
 export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
   const { assignment: a, startup: s, profile: p, status } = detail;
-  const mounted = useMounted();
+  const { showToast } = useToast();
   const [now, setNow] = useState(detail.now);
 
   // Refresh every 30 s so Join turns on by itself 15 minutes before the start.
@@ -47,18 +45,25 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
     return () => clearInterval(timer);
   }, []);
 
-  // PROTOTYPE ONLY – remove before release: notes the demo mentor saved in this browser.
-  const sessions = useMemo(() => (mounted ? mergeSavedNotes(detail.sessions) : detail.sessions), [mounted, detail.sessions]);
+  // The sessions come from the server with their notes state ("Notes added" / "Notes needed").
+  const sessions = detail.sessions;
   const next = sessions.filter((x) => x.start + x.minutes * MINUTE > now && !x.cancelled).sort((x, y) => x.start - y.start)[0];
   const past = sessions.filter((x) => x.start + x.minutes * MINUTE <= now).sort((x, y) => y.start - x.start);
   const [badgeText, badgeClass] = BADGE[status];
   const closed = status === "ended" || status === "withdrawn";
 
-  /** Opens a placeholder deck in a new tab. PROTOTYPE ONLY – remove before release: production opens a short-lived signed link. */
-  function viewDeck() {
-    const url = URL.createObjectURL(buildDemoPdf(`${s.name} - pitch deck`, "Demo file - AECO Collective prototype. No real deck is stored."));
-    window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  /**
+   * Opens the pitch deck in a new tab through a short-lived signed link from the server.
+   * Only an https link is opened; any failure shows an error toast so the mentor can try again.
+   */
+  async function viewDeck() {
+    try {
+      const url = safeHttpsUrl(await getStartupDeckUrl(a.id));
+      if (!url) throw new Error("No safe deck link");
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      showToast("We could not open the pitch deck. Please try again.", "error");
+    }
   }
 
   return (
@@ -189,7 +194,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                       <p className="text-body-sm text-text-caption">{`${p.deck.pages} pages · Updated ${formatDateGb(p.deck.updatedAt)}`}</p>
                     </div>
                   </div>
-                  <button type="button" onClick={viewDeck} className="h-10 px-4 rounded-lg bg-white text-primary-container text-label-md shadow-sm inline-flex items-center justify-center gap-1.5 hover:bg-surface-container-high">
+                  <button type="button" onClick={() => void viewDeck()} className="h-10 px-4 rounded-lg bg-white text-primary-container text-label-md shadow-sm inline-flex items-center justify-center gap-1.5 hover:bg-surface-container-high">
                     <Icon name="visibility" size={18} />
                     <span>View pitch deck</span>
                   </button>

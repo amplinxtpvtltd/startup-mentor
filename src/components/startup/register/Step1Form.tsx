@@ -6,12 +6,8 @@ import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { startupRoutes } from "@/lib/portal/routes";
 import { STATES } from "@/lib/startup/options";
-import { foundedYearOptions, saveRegistrationDraft, type Step1Draft } from "@/lib/startup/registration";
-import { readStored } from "@/lib/storage";
+import { EMPTY_STEP1, foundedYearOptions, saveRegistrationDraft, type Step1Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: the demo prefills the form and keeps the draft in this browser.
-import { DEMO_LOGO_SVG, DEMO_STEP1, draftKey } from "@/demo/startup/registrationDemo";
 import { LogoUpload, type LogoPreview } from "./LogoUpload";
 import { WizardFrame } from "./WizardFrame";
 
@@ -43,27 +39,19 @@ const SUBTITLE = "Tell us about your startup.";
 
 /**
  * Step 1 of the registration wizard: Basic details (Startup PRD S-07).
- * Waits until the browser is ready (the demo draft is kept in browser storage), then shows the editor.
+ * Starts from the draft the server saved, or from blank fields.
  */
 export function Step1Form({ currentYear, serverDraft }: { currentYear: number; serverDraft: Step1Draft | null }) {
-  const mounted = useMounted();
-  if (!mounted) {
-    return (
-      <WizardFrame step={1} title={TITLE} subtitle={SUBTITLE} saving={false}>
-        <div className="h-96" aria-hidden="true" />
-      </WizardFrame>
-    );
-  }
   return <Step1Editor currentYear={currentYear} serverDraft={serverDraft} />;
 }
 
 function Step1Editor({ currentYear, serverDraft }: { currentYear: number; serverDraft: Step1Draft | null }) {
   const router = useRouter();
-  // Start from the saved draft: the server's, then (demo) this browser's, then the demo values.
-  const [form, setForm] = useState<Step1Draft>(() => readStored<Step1Draft | null>(draftKey(1), null) ?? serverDraft ?? DEMO_STEP1);
+  // Start from the draft the server saved, or from blank fields.
+  const [form, setForm] = useState<Step1Draft>(() => serverDraft ?? EMPTY_STEP1);
   const [errors, setErrors] = useState<Errors>({});
-  // PROTOTYPE ONLY – remove before release: a demo logo so the screen looks finished.
-  const [logo, setLogo] = useState<LogoPreview | null>({ src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(DEMO_LOGO_SVG)}`, name: "buildmatrix-logo.svg", sizeText: "1 KB" });
+  // The logo is optional and starts empty.
+  const [logo, setLogo] = useState<LogoPreview | null>(null);
   const { saving, failed } = useAutosave(saveStep1, form);
 
   const set = (key: keyof Step1Draft, value: string) => {
@@ -102,7 +90,7 @@ function Step1Editor({ currentYear, serverDraft }: { currentYear: number; server
             name="startupName"
             maxLength={100}
             autoComplete="organization"
-            placeholder="e.g. BuildMatrix AI"
+            placeholder="Your startup name"
             value={form.startupName}
             onChange={(e) => set("startupName", e.target.value)}
             error={errors.startupName}

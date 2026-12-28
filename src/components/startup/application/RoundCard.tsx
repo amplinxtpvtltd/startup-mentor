@@ -17,7 +17,7 @@ import type { SelectionRound } from "@/lib/startup/application";
  * Props:
  *  - `now`: current time in ms (the parent refreshes it every 30 s so Join switches on without a reload).
  *  - `confirmed` / `onConfirm`: "attendance confirmed" flag, owned by the parent
- *    (it is shared with the Dashboard card, so confirming on either page shows on both).
+ *    (the server remembers it, so confirming on either the Dashboard card or this page shows on both).
  */
 
 /** Join opens this long before the start (PRD S-10). The server enforces it too. */
@@ -74,7 +74,7 @@ export function RoundCard({
   round: SelectionRound;
   now: number;
   confirmed: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }) {
   // Not scheduled yet: muted card, no actions.
   if (round.status === "not-scheduled" || round.start === undefined || round.minutes === undefined) {

@@ -5,16 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { loginPath } from "@/lib/auth/routes";
-import { APPROVAL_STATES, clearSignedCopy, type ApprovalData, type ApprovalState } from "@/lib/mentor/approval";
+import { clearSignedCopy, type ApprovalData, type ApprovalState } from "@/lib/mentor/approval";
 import { MENTOR_SUPPORT_EMAIL } from "@/lib/mentor/config";
 import { formatDateGb } from "@/lib/mentor/format";
 import type { MentorStep1Draft, MentorStep2Draft, MentorStep3Draft, MentorStep7Draft, OnboardingAccount } from "@/lib/mentor/onboarding";
 import { DOMAINS, EXPERIENCE, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { readStored } from "@/lib/storage";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: the answers and submit time this browser saved, with the same demo fallbacks as step 7.
-import { DEMO_STEP1, DEMO_STEP2, DEMO_STEP3, DEMO_STEP7, onboardingKey, SUBMITTED_KEY } from "@/demo/mentor/onboardingDemo";
 
 /** How each state looks: card colours, icon, badge and header pill. */
 const LOOK: Record<ApprovalState, { card: string; tile: string; icon: string; badge: string; badgeClass: string; dot: string }> = {
@@ -40,26 +36,12 @@ const buttonClass = (primary: boolean) => `inline-flex items-center justify-cent
  * the mentor pages (locked until approved). "View my profile" shows what the mentor sent.
  */
 export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; account: OnboardingAccount }) {
-  const mounted = useMounted();
-  // The mentor's answers live in this browser in the demo, so the page draws after it has loaded.
-  if (!mounted) return <div className="min-h-screen bg-surface" aria-hidden="true" />;
-  return <LoadedApproval data={data} account={account} />;
-}
-
-function LoadedApproval({ data, account }: { data: ApprovalData; account: OnboardingAccount }) {
-  const { state, items } = data;
+  const { state, items, answers, submittedAt } = data; // the status and the mentor's answers come from the server
   const look = LOOK[state];
-  const [answers] = useState(() => ({
-    step1: readStored<MentorStep1Draft>(onboardingKey("step1"), { ...DEMO_STEP1, fullName: account.fullName }),
-    step2: readStored<MentorStep2Draft>(onboardingKey("step2"), { ...DEMO_STEP2, organisation: account.organisation }),
-    step3: readStored<MentorStep3Draft>(onboardingKey("step3"), DEMO_STEP3),
-    step7: readStored<MentorStep7Draft>(onboardingKey("step7"), DEMO_STEP7),
-  }));
-  const [submittedAt] = useState(() => readStored<{ at?: number } | null>(SUBMITTED_KEY, null)?.at ?? data.submittedAt);
   const [sheetOpen, setSheetOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
 
-  const fullName = answers.step1.fullName || "Mentor";
+  const fullName = answers.step1.fullName || account.fullName || "Mentor";
   const firstName = fullName.split(/\s+/)[0] ?? "Mentor";
   const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("");
   const open = state === "approved";
@@ -174,7 +156,7 @@ function LoadedApproval({ data, account }: { data: ApprovalData; account: Onboar
                   <Link
                     href={item.href}
                     // Re-uploading clears the rejected document, so Step 6 opens with an empty uploader (PRD M-15).
-                    onClick={() => item.clearDoc && void clearSignedCopy(item.clearDoc)}
+                    onClick={() => item.clearDoc && void clearSignedCopy(item.clearDoc).catch(() => undefined)} // a failed clear must not block going to the step
                     className={`${buttonClass(false)} self-end sm:self-auto shrink-0`}
                   >
                     <span>{`Fix now · Step ${item.step}`}</span>
@@ -274,16 +256,6 @@ function LoadedApproval({ data, account }: { data: ApprovalData; account: Onboar
         <Link href={loginPath("mentor")} className="sm:hidden mt-4 block text-center text-label-md text-secondary hover:underline">
           Log out
         </Link>
-
-        {/* PROTOTYPE ONLY – remove before release: switch between the four states for review. The real state comes from the server. */}
-        <nav className="mt-8 p-3 rounded-xl border border-dashed border-outline-variant flex flex-wrap items-center gap-2" aria-label="Demo state">
-          <span className="text-label-sm uppercase tracking-wider text-text-caption mr-1">Demo view</span>
-          {APPROVAL_STATES.map((s) => (
-            <Link key={s} href={`?state=${s}`} aria-current={s === state ? "page" : undefined} className={`px-3 py-1 rounded-full text-label-sm ${s === state ? "bg-primary-container text-on-primary" : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"}`}>
-              {{ pending: "Pending", changes: "Changes requested", rejected: "Not approved", approved: "Approved" }[s]}
-            </Link>
-          ))}
-        </nav>
       </main>
 
       <ProfileSheet open={sheetOpen} onClose={() => { setSheetOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} answers={answers} account={account} fullName={fullName} initials={initials} />

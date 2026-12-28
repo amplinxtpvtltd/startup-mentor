@@ -18,17 +18,9 @@
  *    writes minor edits, creates / replaces `requests` rows for key edits, and writes an audit row.
  *    The browser must never decide which fields are "key": the server does.
  *  - cancelPendingChange: deletes the startup's own open request.
- *  - Approval / rejection happens in the Superadmin panel. The demo has "Approve all / Reject all" buttons instead.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
+ *  - Approval / rejection happens in the Superadmin panel, never here.
  */
-// PROTOTYPE ONLY – remove before release: fake data / behaviour used until Supabase is connected.
-import {
-  buildDemoProfile,
-  demoApprovePending,
-  demoCancelPending,
-  demoRejectPending,
-  demoSaveEdits,
-} from "@/demo/startup/profileDemo";
+import { notConnected } from "@/lib/backend";
 import type { CategoryKey, DomainKey, FundingKey, StageKey, TeamSizeKey } from "./options";
 
 /** The five documents a startup uploads at registration. `key` documents need approval to replace. */
@@ -137,19 +129,19 @@ export interface SaveResult {
   sent: number;
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getStartupProfile(): Promise<ProfileData> {
-  return buildDemoProfile(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getStartupProfile");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function saveProfileEdits(edits: ProfileEdits): Promise<SaveResult> {
-  return demoSaveEdits(edits); // PROTOTYPE ONLY – remove before release
+  void edits;
+  return notConnected("saveProfileEdits");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function cancelPendingChange(key: string): Promise<void> {
-  demoCancelPending(key); // PROTOTYPE ONLY – remove before release
+  void key;
+  return notConnected("cancelPendingChange");
 }
-
-/** PROTOTYPE ONLY – remove before release: plays AmpliNxt approving every pending change. */
-export const approveAllPending = demoApprovePending;
-/** PROTOTYPE ONLY – remove before release: plays AmpliNxt rejecting every pending change. */
-export const rejectAllPending = demoRejectPending;

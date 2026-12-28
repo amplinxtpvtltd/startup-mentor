@@ -5,12 +5,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
-import { saveRegistrationDraft, type FounderDraft, type Step2Draft, type Step6Draft } from "@/lib/startup/registration";
-import { readStored } from "@/lib/storage";
+import { EMPTY_STEP6, saveRegistrationDraft, type FounderDraft, type Step6Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled values and the browser-kept drafts.
-import { DEMO_STEP2, DEMO_STEP6, draftKey } from "@/demo/startup/registrationDemo";
 import { WizardFrame } from "./WizardFrame";
 
 const saveStep6 = (data: Step6Draft) => saveRegistrationDraft(6, data);
@@ -22,14 +18,6 @@ const hasPhone = (founder: FounderDraft | undefined) => !!founder && founder.pho
 
 /** Step 6 of the registration wizard: Contact & consent (Startup PRD S-07). */
 export function Step6Form({ serverFounders, serverDraft }: { serverFounders: FounderDraft[] | null; serverDraft: Step6Draft | null }) {
-  const mounted = useMounted();
-  if (!mounted) {
-    return (
-      <WizardFrame step={6} title={TITLE} subtitle={SUBTITLE} saving={false} spaced>
-        <div className="h-96" aria-hidden="true" />
-      </WizardFrame>
-    );
-  }
   return <Step6Editor serverFounders={serverFounders} serverDraft={serverDraft} />;
 }
 
@@ -70,15 +58,12 @@ function ConsentBox({
 
 function Step6Editor({ serverFounders, serverDraft }: { serverFounders: FounderDraft[] | null; serverDraft: Step6Draft | null }) {
   const router = useRouter();
-  // The founders typed in step 2 (only those with a name); the demo list when none were saved yet.
-  const [founders] = useState<FounderDraft[]>(() => {
-    const saved = readStored<Step2Draft | null>(draftKey(2), null)?.founders ?? serverFounders ?? DEMO_STEP2.founders;
-    const named = saved.filter((f) => f.name.trim());
-    return named.length ? named : DEMO_STEP2.founders;
-  });
+  // The founders saved in step 2 (only those with a name). Empty until the server sends them.
+  const [founders] = useState<FounderDraft[]>(() => (serverFounders ?? []).filter((f) => f.name.trim()));
+  // Start from the draft the server saved. A saved contact that no longer exists is cleared.
   const [form, setForm] = useState<Step6Draft>(() => {
-    const saved = readStored<Step6Draft | null>(draftKey(6), null) ?? serverDraft ?? DEMO_STEP6;
-    return { ...saved, contactPerson: founders[Number(saved.contactPerson)] ? saved.contactPerson : "0" };
+    const saved = serverDraft ?? EMPTY_STEP6;
+    return { ...saved, contactPerson: founders[Number(saved.contactPerson)] ? saved.contactPerson : "" };
   });
   const [errors, setErrors] = useState({ person: false, phone: false, consent: false });
   const { saving, failed } = useAutosave(saveStep6, form);

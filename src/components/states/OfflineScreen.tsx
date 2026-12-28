@@ -10,26 +10,25 @@ import { WifiOffArt } from "./art";
  * "No internet connection" (Mentor PRD M-E3). An amber bar under the header, a card, and Retry: it checks briefly and
  * goes back to the page the mentor was on if the connection is there, otherwise says so. If the connection returns by
  * itself the page returns too. `from` is the page the mentor was on (only a plain path inside the portal is accepted).
- * `demoOffline` is the prototype's ?demo=offline (PROTOTYPE ONLY – remove before release): it stays "offline" so Retry can be tried while online.
  */
-export function OfflineScreen({ from, demoOffline }: { from?: string | null; demoOffline: boolean }) {
+export function OfflineScreen({ from }: { from?: string | null }) {
   const [checking, setChecking] = useState(false);
   const [status, setStatus] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const back = safeInternalPath(from) ?? mentorRoutes.dashboard;
-  const online = () => !demoOffline && navigator.onLine;
+  const online = () => navigator.onLine;
 
   // Back online without pressing Retry: return by itself.
   useEffect(() => {
     const onOnline = () => {
-      if (!demoOffline && navigator.onLine) window.location.assign(back);
+      if (navigator.onLine) window.location.assign(back);
     };
     window.addEventListener("online", onOnline);
     return () => {
       window.removeEventListener("online", onOnline);
       clearTimeout(timer.current);
     };
-  }, [back, demoOffline]);
+  }, [back]);
 
   function retry() {
     setChecking(true);

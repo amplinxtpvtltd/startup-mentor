@@ -5,7 +5,6 @@ import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { useStartupSession } from "@/lib/portal/session-context";
 import type { MentorProfileData } from "@/lib/startup/mentors";
-import { useMentorConnections } from "@/demo/startup/useMentorConnections"; // PROTOTYPE ONLY – remove before release
 import { ModelBadge, initials } from "./parts";
 
 const Breadcrumb = ({ name }: { name: string }) => (
@@ -43,8 +42,7 @@ const DomainPill = ({ name }: { name: string }) => (
 export function MentorProfileScreen({ data }: { data: MentorProfileData }) {
   const { access } = useStartupSession();
   const { mentor } = data;
-  const connections = useMentorConnections(data.connection ? { [mentor.id]: data.connection } : {}); // PROTOTYPE ONLY – remove before release
-  const connection = connections[mentor.id];
+  const connection = data.connection; // set by the server once AmpliNxt has connected this startup to the mentor
   const requestUrl = `${startupRoutes.sessions}?request=${encodeURIComponent(mentor.id)}`;
 
   const requestLink = (className = "") => (

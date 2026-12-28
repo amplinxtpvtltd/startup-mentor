@@ -7,7 +7,6 @@ import { startupRoutes } from "@/lib/portal/routes";
 import { useStartupSession } from "@/lib/portal/session-context";
 import type { MentorsData } from "@/lib/startup/mentors";
 import { replaceUrlHash, useUrlHash } from "@/lib/useUrlHash";
-import { useMentorConnections } from "@/demo/startup/useMentorConnections"; // PROTOTYPE ONLY – remove before release
 import { FindMentors } from "./FindMentors";
 import { MyMentors } from "./MyMentors";
 
@@ -21,7 +20,7 @@ const TABS: readonly TabId[] = ["find", "my"];
  */
 export function MentorsScreen({ data }: { data: MentorsData }) {
   const { access } = useStartupSession();
-  const connections = useMentorConnections(data.connections); // PROTOTYPE ONLY – remove before release (production: data.connections)
+  const connections = data.connections; // set by the server when AmpliNxt accepts a first session
   const hash = useUrlHash();
   const tab: TabId = (TABS as readonly string[]).includes(hash) ? (hash as TabId) : "find";
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);

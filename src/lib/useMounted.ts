@@ -4,12 +4,10 @@ import { useSyncExternalStore } from "react";
 
 /**
  * False while the page is being built on the server (and during the first browser render),
- * true afterwards. A form that starts from a draft kept in the browser renders its editor only
- * when this is true, and reads the draft inside the editor's own `useState(() => ...)`.
- * That way the draft is read exactly once, the server and browser first render match, and the
- * form is never rebuilt while the person types.
- *
- * PROTOTYPE ONLY – remove before release: production drafts are saved on the server and arrive as page data.
+ * true afterwards. Used by screens that show something only the browser knows, such as the
+ * person's own time zone or an unsent text draft (see lib/mentor/notesDraft.ts). Waiting for
+ * this keeps the server and browser first render identical (no hydration mismatch), and a form
+ * built after it reads its starting values exactly once, so it is never rebuilt while typing.
  */
 const subscribe = () => () => {};
 export function useMounted(): boolean {

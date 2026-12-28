@@ -11,9 +11,6 @@ import { withdrawOffer } from "@/lib/mentor/offers";
 import type { DirectoryStartup, Interest, MentorData } from "@/lib/mentor/types";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { useStoredValue } from "@/lib/useStoredValue";
-// PROTOTYPE ONLY – remove before release: offers and capacity the demo mentor saved in this browser.
-import { capacityFromProfile, MENTOR_KEYS, mergeSentOffers } from "@/demo/mentor/mentorStore";
 
 type TabId = "find" | "interest";
 
@@ -34,9 +31,6 @@ export interface FindStartupsParams {
   city?: string;
   help?: string;
 }
-
-const NO_LIST: unknown[] = [];
-const NO_PROFILE: { startups?: unknown } = {};
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ago = (ms: number, now: number) => {
@@ -70,18 +64,16 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
   const searchBox = useRef<HTMLInputElement>(null);
   const open = sheetOpen && !isWide; // growing to the wide layout closes the sheet
 
-  // PROTOTYPE ONLY – remove before release: offers the demo mentor sent or withdrew, and the saved capacity.
-  const storedSent = useStoredValue<unknown>(MENTOR_KEYS.sentOffers, null);
-  const storedWithdrawn = useStoredValue<unknown[]>(MENTOR_KEYS.withdrawnOffers, NO_LIST);
-  const storedProfile = useStoredValue<{ startups?: unknown }>(MENTOR_KEYS.profile, NO_PROFILE);
-  const capacity = capacityFromProfile(storedProfile);
-  const offers: Interest[] = useMemo(() => mergeSentOffers(data.interests, storedSent).filter((o) => !storedWithdrawn.includes(o.startupId)), [data.interests, storedSent, storedWithdrawn]);
+  // How many startups the mentor takes at once (Profile setting), from the server.
+  const capacity = data.capacity;
+  // The mentor's offers, from the server. An offer leaves this list only after the server confirms the withdrawal.
+  const [offers, setOffers] = useState<Interest[]>(data.interests);
 
   // Startups AmpliNxt assigned to this mentor that are still running (New / Active).
   const running = data.assignments.filter((a) => a.status === "new" || a.status === "active");
   const assigned = running.map((a) => a.startupId);
 
-  /** Applies a change and keeps the address in step (no reload). The ?demo= switch is kept while testing. */
+  /** Applies a change and keeps the address in step (no reload). */
   function update(change: Partial<ViewState>) {
     const next = { ...view, ...change };
     setView(next);
@@ -90,8 +82,6 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
     if (next.query.trim()) search.set("q", next.query.trim());
     for (const g of groups) if (next.picked[g.key].length) search.set(g.key, next.picked[g.key].join(","));
     if (next.sort !== "recommended") search.set("sort", next.sort);
-    const keep = new URLSearchParams(window.location.search).get("demo"); // PROTOTYPE ONLY – keep ?demo= while testing
-    if (keep) search.set("demo", keep);
     const text = search.toString();
     window.history.replaceState(null, "", window.location.pathname + (text ? `?${text}` : ""));
   }
@@ -150,8 +140,15 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
   const waiting = mine.filter((x) => x.o.status === "sent").length;
   const declined = mine.length - waiting;
 
+  /** Withdraws an offer AmpliNxt has not reviewed yet. On failure the offer stays and an error toast asks to try again. */
   async function withdraw(s: DirectoryStartup) {
-    await withdrawOffer(s.id);
+    try {
+      await withdrawOffer(s.id);
+    } catch {
+      showToast("We could not withdraw your offer. Please try again.", "error", "center");
+      return;
+    }
+    setOffers((current) => current.filter((o) => o.startupId !== s.id));
     showToast(`Offer to ${s.name} withdrawn`, "success", "center");
     requestAnimationFrame(() => interestTab.current?.focus());
   }
@@ -432,7 +429,7 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
                   offer={o}
                   startup={s}
                   now={now}
-                  onWithdraw={() => withdraw(s)}
+                  onWithdraw={() => void withdraw(s)}
                   onSimilar={() => update({ tab: "find", query: "", picked: { ...emptyPicked(), category: [s.category] } })}
                 />
               ))}

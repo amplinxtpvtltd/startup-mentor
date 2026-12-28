@@ -111,7 +111,3 @@ export const emptyOtp = (): string[] => Array.from({ length: OTP_LENGTH }, () =>
 
 /** Turns the six boxes into one string, e.g. "842619". */
 export const otpToString = (value: string[]): string => value.join("");
-
-/** Turns a string like "842619" into six boxes. Used to prefill the demo code. */
-export const otpFromString = (code: string): string[] =>
-  Array.from({ length: OTP_LENGTH }, (_, index) => code.charAt(index));

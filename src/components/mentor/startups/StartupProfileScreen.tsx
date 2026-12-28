@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { PageTitle } from "@/components/portal/page-title";
@@ -10,13 +10,7 @@ import { TAGS, type CardTag } from "@/lib/mentor/directory";
 import { sendOffer, withdrawOffer } from "@/lib/mentor/offers";
 import type { DirectoryStartup, Interest, MentorData } from "@/lib/mentor/types";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { useStoredValue } from "@/lib/useStoredValue";
-// PROTOTYPE ONLY – remove before release: offers and capacity the demo mentor saved in this browser.
-import { capacityFromProfile, MENTOR_KEYS, mergeSentOffers } from "@/demo/mentor/mentorStore";
 import { OfferDialog } from "./OfferDialog";
-
-const NO_LIST: unknown[] = [];
-const NO_PROFILE: { startups?: unknown } = {};
 
 const ago = (ms: number, now: number) => {
   const days = Math.max(0, Math.floor((now - ms) / DAY));
@@ -39,15 +33,11 @@ export function StartupProfileScreen({ data, startup: s, fromInterest }: { data:
   const [dialogOpen, setDialogOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
 
-  // PROTOTYPE ONLY – remove before release: offers the demo mentor sent or withdrew, and the saved capacity.
-  const storedSent = useStoredValue<unknown>(MENTOR_KEYS.sentOffers, null);
-  const storedWithdrawn = useStoredValue<unknown[]>(MENTOR_KEYS.withdrawnOffers, NO_LIST);
-  const storedProfile = useStoredValue<{ startups?: unknown }>(MENTOR_KEYS.profile, NO_PROFILE);
-  const capacity = capacityFromProfile(storedProfile);
-  const offer: Interest | null = useMemo(
-    () => (storedWithdrawn.includes(s.id) ? null : (mergeSentOffers(data.interests, storedSent).find((i) => i.startupId === s.id) ?? null)),
-    [data.interests, storedSent, storedWithdrawn, s.id],
-  );
+  // How many startups the mentor takes at once (Profile setting), from the server.
+  const capacity = data.capacity;
+  // The mentor's offer to this startup, from the server (null = none). It changes only after the server confirms
+  // a new offer or a withdrawal, so the page never shows an offer that was not saved.
+  const [offer, setOffer] = useState<Interest | null>(() => data.interests.find((i) => i.startupId === s.id) ?? null);
 
   // assigned = AmpliNxt assigned it to this mentor (New / Active). Capacity = New + Active assignments vs the Profile limit.
   const running = data.assignments.filter((a) => a.status === "new" || a.status === "active");
@@ -57,14 +47,29 @@ export function StartupProfileScreen({ data, startup: s, fromInterest }: { data:
   const tagKey: CardTag | null = state === "none" ? (s.match ? "match" : null) : state;
   const capText = `You mentor ${running.length} of ${capacity} startups`;
 
+  /** Sends the offer to AmpliNxt. On failure the pop-up closes and an error toast asks to try again. */
   async function send(focus: string[], note: string) {
-    await sendOffer({ startupId: s.id, focus, note });
+    try {
+      await sendOffer({ startupId: s.id, focus, note });
+    } catch {
+      setDialogOpen(false);
+      showToast("We could not send your offer. Please try again.", "error", "offer");
+      return;
+    }
+    setOffer({ startupId: s.id, status: "sent", at: Date.now(), focus, note });
     setDialogOpen(false);
     showToast("Offer sent to AmpliNxt.", "success", "offer");
   }
 
+  /** Withdraws the offer. On failure it stays and an error toast asks to try again. */
   async function withdraw() {
-    await withdrawOffer(s.id);
+    try {
+      await withdrawOffer(s.id);
+    } catch {
+      showToast("We could not withdraw your offer. Please try again.", "error", "offer");
+      return;
+    }
+    setOffer(null);
     showToast("Offer withdrawn.", "success", "offer");
   }
 
@@ -212,7 +217,7 @@ export function StartupProfileScreen({ data, startup: s, fromInterest }: { data:
                   </div>
                 )}
                 <div className="mt-5">
-                  <WithdrawButtons full onWithdraw={withdraw} />
+                  <WithdrawButtons full onWithdraw={() => void withdraw()} />
                 </div>
               </>
             )}
@@ -250,7 +255,7 @@ export function StartupProfileScreen({ data, startup: s, fromInterest }: { data:
                 <Pill kind="sent" />
                 <p className="text-body-sm text-text-caption mt-0.5">Waiting for AmpliNxt</p>
               </div>
-              <WithdrawButtons onWithdraw={withdraw} />
+              <WithdrawButtons onWithdraw={() => void withdraw()} />
             </div>
           )}
           {state === "declined" && offer && (

@@ -1,11 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useMounted } from "@/lib/useMounted";
 import { useMentorSession } from "@/lib/portal/session-context";
 import type { MentorProfile, PendingChanges, ProfileData } from "@/lib/mentor/profile";
-// PROTOTYPE ONLY – remove before release: the saved profile and waiting requests of the demo mentor live in this browser.
-import { demoApplyStored } from "@/demo/mentor/profileDemo";
 import { ProfileEditForm } from "./ProfileEditForm";
 import { ProfileView } from "./ProfileView";
 import { SecurityTab } from "./SecurityTab";
@@ -17,23 +14,12 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "security", label: "Login & security" },
 ];
 
-/** The demo switches of this page (the prototype's ?demo=). PROTOTYPE ONLY – remove before release. */
-export interface ProfileDemoFlags {
-  demo?: string;
-}
-
 /**
  * Mentor profile (Mentor PRD M-26): the "View" tab (what startups see), the "Edit" tab, and "Login & security".
  * The open tab is kept in the address (?tab=edit), so links and Back work.
+ * `data` comes from the server (getMentorProfile); edits update the local copy after a successful save.
  */
-export function MentorProfileScreen({ data, initialTab, demo }: { data: ProfileData; initialTab: TabId; demo?: string }) {
-  const mounted = useMounted();
-  // The demo mentor's saved profile is read in the browser, so the screen draws after the page has loaded.
-  if (!mounted) return <div className="px-4 sm:px-6 lg:px-8 pt-6 lg:pt-8 pb-28 md:pb-12" aria-hidden="true" />;
-  return <LoadedProfile data={demoApplyStored(data)} initialTab={demo === "errors" ? "edit" : initialTab} demo={demo} />;
-}
-
-function LoadedProfile({ data, initialTab, demo }: { data: ProfileData; initialTab: TabId; demo?: string }) {
+export function MentorProfileScreen({ data, initialTab }: { data: ProfileData; initialTab: TabId }) {
   const { user } = useMentorSession();
   const [tab, setTab] = useState<TabId>(initialTab);
   const [profile, setProfile] = useState<MentorProfile>(data.profile);
@@ -105,7 +91,6 @@ function LoadedProfile({ data, initialTab, demo }: { data: ProfileData; initialT
           email={data.contact.email}
           phone={data.contact.phone}
           now={data.now}
-          showErrorsAtStart={demo === "errors"}
           onSaved={(nextProfile, nextPending) => {
             setProfile(nextProfile);
             setPending(nextPending);
@@ -114,7 +99,8 @@ function LoadedProfile({ data, initialTab, demo }: { data: ProfileData; initialT
           formRef={formRef}
         />
       )}
-      {tab === "security" && <SecurityTab email={user.email || data.contact.email} google={demo === "google"} demo={demo} />}
+      {/* The sign-in method comes from the server (Google account or email + password). */}
+      {tab === "security" && <SecurityTab email={user.email || data.contact.email} google={data.contact.signInMethod === "google"} />}
     </div>
   );
 }

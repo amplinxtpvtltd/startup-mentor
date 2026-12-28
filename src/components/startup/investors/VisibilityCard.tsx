@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
@@ -16,6 +17,7 @@ import { SHARE_ITEMS, saveInvestorPrefs, type InvestorPrefs, type ShareKey } fro
  */
 export function VisibilityCard({ saved }: { saved: InvestorPrefs }) {
   const { showToast } = useToast();
+  const router = useRouter();
   const labelId = useId();
   const [draft, setDraft] = useState<InvestorPrefs | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,6 +34,7 @@ export function VisibilityCard({ saved }: { saved: InvestorPrefs }) {
     setDraft({ ...current, share: { ...current.share, [key]: checked } });
   }
 
+  /** Saves the draft on the server, then reloads the page data so `saved` shows the new choices. */
   async function handleSave() {
     if (!draft) return;
     setSaving(true);
@@ -39,6 +42,10 @@ export function VisibilityCard({ saved }: { saved: InvestorPrefs }) {
       await saveInvestorPrefs(draft);
       setDraft(null); // the saved values now match
       showToast("Preferences saved");
+      router.refresh();
+    } catch {
+      // Keep the draft so nothing typed is lost; the person can try again.
+      showToast("Could not save preferences. Please try again.", "error");
     } finally {
       setSaving(false);
     }

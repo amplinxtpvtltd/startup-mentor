@@ -186,7 +186,6 @@ export function ProfileEditForm({
   email,
   phone,
   now,
-  showErrorsAtStart,
   onSaved,
   onPendingChange,
   formRef,
@@ -196,20 +195,16 @@ export function ProfileEditForm({
   email: string;
   phone: string;
   now: number;
-  /** PROTOTYPE ONLY – remove before release: ?demo=errors opens the form with two errors showing. */
-  showErrorsAtStart: boolean;
   onSaved: (profile: MentorProfile, pending: PendingChanges) => void;
   onPendingChange: (pending: PendingChanges) => void;
   formRef: React.RefObject<HTMLFormElement | null>;
 }) {
   const { showToast } = useToast();
-  const [values, setValues] = useState<Values>(() => {
-    const start = valuesFrom(profile, pending);
-    // PROTOTYPE ONLY – remove before release: ?demo=errors fills in two wrong values.
-    return showErrorsAtStart ? { ...start, linkedin: "linkedin.com/in/example-anil", hours: "0" } : start;
-  });
+  // The form starts from the saved profile (with any waiting change shown in its box). No errors until Save.
+  const [values, setValues] = useState<Values>(() => valuesFrom(profile, pending));
+  // What was last saved, so the form knows when there are unsaved edits.
   const [baseline, setBaseline] = useState(() => JSON.stringify(draftFrom(valuesFrom(profile, pending))));
-  const [errors, setErrors] = useState<Errors>(() => (showErrorsAtStart ? validateProfile(draftFrom({ ...valuesFrom(profile, pending), linkedin: "linkedin.com/in/example-anil", hours: "0" }), profile.otherDomains.length > 0) : {}));
+  const [errors, setErrors] = useState<Errors>({});
   const [skillText, setSkillText] = useState("");
   const [saving, setSaving] = useState(false);
   const skillInput = useRef<HTMLInputElement>(null);

@@ -6,35 +6,24 @@ import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { formatDate, formatTime } from "@/lib/datetime";
 import { startupRoutes } from "@/lib/portal/routes";
-import type { Step1Draft } from "@/lib/startup/registration";
-import { readStored, readStoredRaw } from "@/lib/storage";
+import type { SubmissionReceipt } from "@/lib/startup/registration";
 import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: the submit time and startup name are read from this browser.
-import { DEMO_STEP1, draftKey } from "@/demo/startup/registrationDemo";
-import { SUBMITTED_AT_KEY } from "@/demo/startup/demoState";
 
-/** Wrapper that waits for the browser (the demo reads its values from browser storage). */
-export function SubmissionSuccess({ accountEmail }: { accountEmail: string }) {
+/** Wrapper that waits for the browser, so the submit time shows in the person's own time zone without a server/browser mismatch. */
+export function SubmissionSuccess({ receipt }: { receipt: SubmissionReceipt }) {
   const mounted = useMounted();
-  return mounted ? <SuccessScreen accountEmail={accountEmail} /> : <div className="min-h-screen bg-surface" aria-hidden="true" />;
+  return mounted ? <SuccessScreen receipt={receipt} /> : <div className="min-h-screen bg-surface" aria-hidden="true" />;
 }
 
 /**
  * Screen S-08: "Application submitted".
  * Shows the startup name, where the receipt went, the reference ID (with a Copy button), when it was
  * submitted, and the three stages that follow (review, selection rounds, final decision).
- * PRODUCTION: the reference ID, e-mail and submit time come from the server's reply to the submit call.
+ * The reference ID, e-mail, startup name and submit time come from the server (`getSubmissionReceipt`).
  */
-function SuccessScreen({ accountEmail }: { accountEmail: string }) {
-  // PROTOTYPE ONLY – remove before release: submit time and name come from browser storage.
-  const [submittedMs] = useState(() => {
-    const iso = readStoredRaw(SUBMITTED_AT_KEY);
-    const ms = iso ? new Date(iso.replace(/^"|"$/g, "")).getTime() : NaN;
-    return Number.isNaN(ms) ? Date.now() : ms;
-  });
-  const [startupName] = useState(() => readStored<Step1Draft | null>(draftKey(1), null)?.startupName.trim().slice(0, 80) || DEMO_STEP1.startupName);
-  // PROTOTYPE ONLY – remove before release: the server issues the real reference ID.
-  const refId = `AECO-${new Date(submittedMs).getFullYear()}-${String(submittedMs % 100000).padStart(5, "0")}`;
+function SuccessScreen({ receipt }: { receipt: SubmissionReceipt }) {
+  // Everything shown comes from the server's receipt.
+  const { accountEmail, startupName, refId, submittedAt: submittedMs } = receipt;
 
   const [copied, setCopied] = useState<"idle" | "ok" | "fail">("idle");
   const title = useRef<HTMLHeadingElement>(null);

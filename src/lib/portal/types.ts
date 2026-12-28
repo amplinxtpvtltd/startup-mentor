@@ -3,9 +3,8 @@ import type { Role } from "@/lib/auth/role";
 /**
  * Shapes shared by the portal shell (header, menu, bell, support) and every page.
  *
- * Production: the server builds a `PortalSession` for the signed-in person from
- * their token and database rows (identity, access state, notifications).
- * Prototype: `@/demo/DemoPortalSession` builds a fake one.
+ * The server builds a `PortalSession` for the signed-in person from their token
+ * and database rows (identity, access state, notifications): see `getPortalSession`.
  */
 
 /**

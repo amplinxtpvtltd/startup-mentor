@@ -30,7 +30,7 @@ const COPY: Record<Role, { title: string; emailLabel: string; emailPlaceholder: 
     mentor: {
       title: "Log in to your mentor account",
       emailLabel: "Email",
-      emailPlaceholder: "name@example.com",
+      emailPlaceholder: "name@company.com",
       newHere: "New mentor?",
       register: "Become a mentor",
     },
@@ -60,19 +60,16 @@ type Notice =
 export function LoginForm({
   role,
   roleHrefs,
-  defaults,
 }: {
   role: Role;
   /** Ready-made login address for each role, used by the switch. */
   roleHrefs: Record<Role, string>;
-  /** Prefilled values (demo only). Leave out in production. */
-  defaults?: { email: string; password: string };
 }) {
   const router = useRouter();
   const copy = COPY[role];
 
-  const [email, setEmail] = useState(defaults?.email ?? "");
-  const [password, setPassword] = useState(defaults?.password ?? "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showErrors, setShowErrors] = useState(false); // field errors appear only after the first submit
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
   const [busy, setBusy] = useState(false);

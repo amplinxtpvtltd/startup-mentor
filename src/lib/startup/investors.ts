@@ -13,10 +13,8 @@
  *    off unless the startup ticks it, and the server enforces what each investor may read.
  *  - The meeting link is sent only for scheduled meetings, and Join opens it only from 15 minutes
  *    before the start until the end.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake data / behaviour used until Supabase is connected.
-import { buildDemoInvestorConnect, demoSavePrefs } from "@/demo/startup/investorsDemo";
+import { notConnected } from "@/lib/backend";
 
 /** The four things a startup can share with investors. */
 export type ShareKey = "profile" | "deck" | "traction" | "valuation";
@@ -61,13 +59,16 @@ export interface InvestorConnectData {
   meetings: InvestorMeeting[];
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getInvestorConnect(): Promise<InvestorConnectData> {
-  return buildDemoInvestorConnect(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getInvestorConnect");
 }
 
 /** Saves the startup's visibility and sharing choices. */
+// Not connected yet: replace with the Supabase call described above.
 export async function saveInvestorPrefs(prefs: InvestorPrefs): Promise<void> {
-  demoSavePrefs(prefs); // PROTOTYPE ONLY – remove before release
+  void prefs;
+  return notConnected("saveInvestorPrefs");
 }
 
 /** The Join button opens from 15 minutes before the start until the end of the meeting. */

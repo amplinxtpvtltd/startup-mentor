@@ -5,17 +5,15 @@
  * or equity note) first need AmpliNxt's approval; until then startups see the current values.
  *
  * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getMentorProfile: GET /mentor/profile (live values, verified email and phone, waiting approvals).
+ *  - getMentorProfile: GET /mentor/profile (live values, verified email and phone, sign-in method, waiting approvals).
  *  - saveMentorProfile: PATCH /mentor/profile with the instant fields, and POST an approval request for each
  *    key change. The server re-checks every rule here, logs who changed what and when, and never accepts a
  *    LinkedIn link that is not https://…linkedin.com.
  *  - cancelPendingChange: DELETE the approval request.
  *  - changePassword: POST the current and new password. The server checks the current one, rate-limits attempts
  *    and logs the change. Google accounts have no password here.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake profile data kept in browser storage.
-import { demoCancelPending, demoChangePassword, demoLoadProfile, demoSaveProfile } from "@/demo/mentor/profileDemo";
+import { notConnected } from "@/lib/backend";
 
 export { STATES } from "@/lib/startup/options";
 export { DOMAINS, STAGES } from "@/lib/startup/options";
@@ -82,6 +80,11 @@ export interface PendingChanges {
 export interface MentorContact {
   email: string;
   phone: string;
+  /**
+   * How the mentor signs in. The server reads it from the auth account (a Google identity means "google").
+   * A Google account has no AECO password, so "Login & security" hides the change-password form.
+   */
+  signInMethod: "google" | "password";
 }
 
 export interface ProfileData {
@@ -100,21 +103,32 @@ export interface ProfileDraft extends Omit<MentorProfile, "hours" | "startups" |
 
 export type SaveOutcome = { saved: boolean; asked: string[]; storageBlocked: boolean };
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getMentorProfile(): Promise<ProfileData> {
-  return demoLoadProfile(); // PROTOTYPE ONLY – remove before release
+  return notConnected("getMentorProfile");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function saveMentorProfile(draft: ProfileDraft, current: MentorProfile, pending: PendingChanges): Promise<{ profile: MentorProfile; pending: PendingChanges; outcome: SaveOutcome }> {
-  return demoSaveProfile(draft, current, pending); // PROTOTYPE ONLY – remove before release
+  void draft;
+  void current;
+  void pending;
+  return notConnected("saveMentorProfile");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function cancelPendingChange(key: keyof PendingChanges, pending: PendingChanges): Promise<PendingChanges> {
-  return demoCancelPending(key, pending); // PROTOTYPE ONLY – remove before release
+  void key;
+  void pending;
+  return notConnected("cancelPendingChange");
 }
 
 /** Returns an error text, or null when the password was changed. */
-export async function changePassword(current: string, next: string, demo?: string): Promise<string | null> {
-  return demoChangePassword(current, next, demo); // PROTOTYPE ONLY – remove before release
+// Not connected yet: replace with the Supabase call described above.
+export async function changePassword(current: string, next: string): Promise<string | null> {
+  void current;
+  void next;
+  return notConnected("changePassword");
 }
 
 // ---------------------------------------------------------------------------

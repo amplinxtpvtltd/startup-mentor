@@ -27,12 +27,8 @@ import { SupportDialog } from "./SupportDialog";
  * Layers (side menu drawer on phones, bell panel, Support pop-up, avatar menu):
  * only one is open at a time, Esc closes the top one, and focus returns to the
  * button that opened it. The panel and pop-up are native <dialog>s.
- *
- * `menuFooter` is a slot for extra content at the bottom of the side menu. The
- * prototype uses it for the "Prototype only" unlock box
- * (PROTOTYPE ONLY – remove before release).
  */
-export function PortalShell({ children, menuFooter }: { children: ReactNode; menuFooter?: ReactNode }) {
+export function PortalShell({ children }: { children: ReactNode }) {
   const { session, unreadCount } = usePortalSession();
   const pathname = usePathname();
   const isMentor = session.role === "mentor";
@@ -307,7 +303,7 @@ export function PortalShell({ children, menuFooter }: { children: ReactNode; men
               </ul>
             </nav>
 
-            <div className={`px-3 pt-3 border-t border-border-subtle ${menuFooter ? "" : "pb-3"}`}>
+            <div className="px-3 pt-3 pb-3 border-t border-border-subtle">
               <button
                 type="button"
                 onClick={(event) => openSupport(event.currentTarget)}
@@ -320,7 +316,6 @@ export function PortalShell({ children, menuFooter }: { children: ReactNode; men
             </div>
               </>
             )}
-            {menuFooter}
           </aside>
 
           <main id="main" className={`flex-1 min-w-0 flex flex-col ${isMentor ? "pb-24 md:pb-12" : ""}`}>

@@ -9,8 +9,7 @@ import { ONBOARDING_STEPS, onboardingStepHref } from "@/lib/mentor/onboarding";
 import { mentorRoutes } from "@/lib/portal/routes";
 
 /** "just now", "12s ago", "3 min ago" for the autosave chip. */
-function savedAgo(savedAt: number | null, now: number): string {
-  if (!savedAt) return "2s ago"; // PROTOTYPE ONLY – remove before release: the demo draft "was saved" just before opening
+function savedAgo(savedAt: number, now: number): string {
   const seconds = Math.round((now - savedAt) / 1000);
   return seconds < 10 ? "just now" : seconds < 60 ? `${seconds}s ago` : `${Math.floor(seconds / 60)} min ago`;
 }
@@ -84,7 +83,7 @@ export function MentorStepper({ current, errorSteps = [] }: { current: number; e
   );
 }
 
-/** The autosave chip ("Saved · 2s ago"). It refreshes every 15 seconds so "x min ago" stays right. */
+/** The autosave chip ("Saved · 2 min ago", or "Not saved yet" before the first save). It refreshes every 15 seconds so "x min ago" stays right. */
 export function AutosaveChip({ saving, savedAt, mobile = false }: { saving: boolean; savedAt: number | null; mobile?: boolean }) {
   const [now, setNow] = useState(() => currentTime());
   useEffect(() => {
@@ -96,14 +95,14 @@ export function AutosaveChip({ saving, savedAt, mobile = false }: { saving: bool
     return (
       <div className="sm:hidden flex items-center gap-1 px-2 py-1 rounded-full bg-surface-container-low text-secondary text-label-sm shrink-0" aria-hidden="true">
         {icon}
-        <span>Saved</span>
+        <span>{savedAt ? "Saved" : "Not saved yet"}</span>
       </div>
     );
   }
   return (
     <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-secondary text-body-sm" aria-live="polite">
       {icon}
-      <span>{saving ? "Saving…" : `Saved · ${savedAgo(savedAt, now)}`}</span>
+      <span>{saving ? "Saving…" : savedAt ? `Saved · ${savedAgo(savedAt, now)}` : "Not saved yet"}</span>
     </div>
   );
 }

@@ -11,10 +11,8 @@
  *  - getMentors: approved mentors from `mentors` through the view that leaves out contact details (RLS, System
  *    Design §6) and this startup's rows of `mentor_assignments` (the connections).
  *  - The filter lists (expertise, domains) are managed by AmpliNxt admins.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake data used until Supabase is connected.
-import { buildDemoMentorProfile, buildDemoMentors } from "@/demo/startup/mentorsData";
+import { notConnected } from "@/lib/backend";
 import type { Mentor, MentorRequest } from "./mentorTypes";
 
 export interface MentorsData {
@@ -28,8 +26,9 @@ export interface MentorsData {
   connections: Record<string, MentorRequest>;
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getMentors(): Promise<MentorsData> {
-  return buildDemoMentors(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getMentors");
 }
 
 /** One mentor's profile page (Startup PRD S-14). */
@@ -44,6 +43,8 @@ export interface MentorProfileData {
 }
 
 /** Returns the profile, or null when there is no such mentor (the page then shows "Mentor not found"). */
+// Not connected yet: replace with the Supabase call described above.
 export async function getMentorProfile(id: string): Promise<MentorProfileData | null> {
-  return buildDemoMentorProfile(id, Date.now()); // PROTOTYPE ONLY – remove before release
+  void id;
+  return notConnected("getMentorProfile");
 }

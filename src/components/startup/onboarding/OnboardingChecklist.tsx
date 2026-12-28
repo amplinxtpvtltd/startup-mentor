@@ -1,17 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { formatDate } from "@/lib/datetime";
 import {
   ONBOARDING_DOCS,
+  getOnboardingTemplateUrl,
   uploadOnboardingDocument,
   submitOnboarding,
   type OnboardingDocKey,
   type OnboardingProgress,
 } from "@/lib/startup/onboarding";
-import { downloadDemoPdf } from "@/demo/downloadPdf";
-import { DemoReviewBox } from "./DemoReviewBox";
 import { UploadBox } from "./UploadBox";
 
 /** Look of one checklist step: dot colours, badge colours, default badge text. */
@@ -52,19 +52,40 @@ export function OnboardingChecklist({
   const [previews, setPreviews] = useState<Partial<Record<OnboardingDocKey, string>>>({});
   const previewsRef = useRef(previews);
   const [uploadError, setUploadError] = useState(false);
+  // Shown when a download, upload or submit fails on the server (or is not connected yet).
+  const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const boxes = useRef<Partial<Record<OnboardingDocKey, HTMLDivElement | null>>>({});
+  const router = useRouter();
 
-  /** A file passed the checks: keep a preview link and save it. */
+  /** Download: ask the server for a short-lived link to the blank template and open it in a new tab. */
+  async function handleDownload(key: OnboardingDocKey) {
+    setActionError("");
+    try {
+      const url = await getOnboardingTemplateUrl(key);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      setActionError("Could not download the document. Please try again.");
+    }
+  }
+
+  /** A file passed the checks: keep a preview link, save it, then reload the page data to show the saved progress. */
   async function handleFile(key: OnboardingDocKey, file: File) {
     const old = previewsRef.current[key];
     if (old) URL.revokeObjectURL(old); // free the memory of the previous preview
     previewsRef.current = { ...previewsRef.current, [key]: URL.createObjectURL(file) };
     setPreviews(previewsRef.current);
     setUploadError(false);
-    await uploadOnboardingDocument(key, { name: file.name, size: file.size });
+    setActionError("");
+    try {
+      await uploadOnboardingDocument(key, { name: file.name, size: file.size });
+      router.refresh();
+    } catch {
+      setActionError("Could not save the file. Please try again.");
+    }
   }
 
+  /** Submit: both copies must be uploaded first; then the server marks them "pending" and the page reloads its data. */
   async function handleSubmit() {
     if (!allUploaded) {
       setUploadError(true);
@@ -73,8 +94,12 @@ export function OnboardingChecklist({
       return;
     }
     setBusy(true);
+    setActionError("");
     try {
       await submitOnboarding();
+      router.refresh();
+    } catch {
+      setActionError("Could not submit your documents. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -124,11 +149,11 @@ export function OnboardingChecklist({
                     <span className="block text-label-md text-text-heading truncate">{doc.title}.pdf</span>
                     <span className="block text-body-sm text-text-caption truncate">{doc.note}</span>
                   </span>
-                  {/* PROTOTYPE ONLY – remove before release: saves a placeholder PDF. Production: downloads the real document from the server. */}
+                  {/* Opens the blank template AmpliNxt uploaded (private storage, short-lived link). */}
                   <button
                     type="button"
                     aria-label={`Download ${doc.title}`}
-                    onClick={() => downloadDemoPdf(doc.title, "Demo document - AECO Collective prototype. Not a real agreement.")}
+                    onClick={() => void handleDownload(doc.key)}
                     className="w-10 h-10 rounded-lg text-primary-container hover:bg-surface-card flex items-center justify-center shrink-0"
                   >
                     <Icon name="download" size={20} />
@@ -195,10 +220,16 @@ export function OnboardingChecklist({
                   ? `Submitted on ${progress.submittedAt ? formatDate(progress.submittedAt) : "—"}. You will get an email when AmpliNxt has checked your documents.`
                   : "After you submit, AmpliNxt checks your signed documents and emails you."}
             </p>
-            {/* PROTOTYPE ONLY – remove before release: lets a reviewer play AmpliNxt's part. */}
-            {status === "pending" && <DemoReviewBox />}
           </Step>
         </ol>
+
+        {/* Server error from a download, upload or submit. Plain text only (no HTML from the server). */}
+        {actionError && (
+          <p role="alert" className="mt-4 flex items-start gap-2 p-3 rounded-lg bg-error-container/50 text-body-sm text-status-error">
+            <Icon name="error" size={18} className="shrink-0" />
+            {actionError}
+          </p>
+        )}
       </div>
 
       {/* Action bar: Submit (hidden once submitted) */}

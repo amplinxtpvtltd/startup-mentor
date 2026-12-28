@@ -1,7 +1,7 @@
-import { MODEL_BADGES } from "@/demo/startup/mentorsData"; // PROTOTYPE ONLY – remove before release: production gets the look from the app, the keys from the server
+import { MODEL_BADGES } from "@/lib/startup/mentorTypes";
 import type { EngagementModel } from "@/lib/startup/mentorTypes";
 
-/** Two letters from a name ("Rahul Desai" -> "RD"): shown in a round tile, never a stock photo. */
+/** Two letters from a name ("Jane Doe" -> "JD"): shown in a round tile, never a stock photo. */
 export const initials = (name: string): string =>
   name
     .split(/\s+/)

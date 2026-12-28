@@ -3,12 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { startupRoutes } from "@/lib/portal/routes";
-import { REGISTRATION_DOCS, saveRegistrationDraft, type RegistrationDoc, type Step5Draft } from "@/lib/startup/registration";
-import { readStored } from "@/lib/storage";
+import { EMPTY_STEP5, REGISTRATION_DOCS, saveRegistrationDraft, type RegistrationDoc, type Step5Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
-import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled documents (names only) and the browser-kept draft.
-import { DEMO_STEP5, draftKey } from "@/demo/startup/registrationDemo";
 import { DocumentRow, type PickedFile } from "./DocumentRow";
 import { WizardFrame } from "./WizardFrame";
 
@@ -21,21 +17,13 @@ type Files = Partial<Record<DocId, PickedFile>>;
 
 /** Step 5 of the registration wizard: Documents (Startup PRD S-07). */
 export function Step5Form({ serverDraft }: { serverDraft: Step5Draft | null }) {
-  const mounted = useMounted();
-  if (!mounted) {
-    return (
-      <WizardFrame step={5} title={TITLE} subtitle={SUBTITLE} saving={false}>
-        <div className="h-96" aria-hidden="true" />
-      </WizardFrame>
-    );
-  }
   return <Step5Editor serverDraft={serverDraft} />;
 }
 
 function Step5Editor({ serverDraft }: { serverDraft: Step5Draft | null }) {
   const router = useRouter();
   const [files, setFiles] = useState<Files>(() => {
-    const source = readStored<Step5Draft | null>(draftKey(5), null) ?? serverDraft ?? DEMO_STEP5;
+    const source = serverDraft ?? EMPTY_STEP5; // the server's saved draft, or no files
     const start: Files = {};
     for (const doc of REGISTRATION_DOCS) {
       const saved = source[doc.id];

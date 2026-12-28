@@ -7,13 +7,9 @@
  * ---- Before go-live (PRODUCTION: replace each body) ----
  *  - getApprovalStatus: the status, the reviewer's note and items, and the reason when not approved, from the server.
  *  - clearSignedCopy: DELETE the rejected signed document so Step 6 opens with an empty uploader.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake review outcome and browser storage.
-import { demoClearSignedCopy } from "@/demo/mentor/onboardingDemo";
-import { DAY } from "@/lib/datetime";
-import { mentorRoutes } from "@/lib/portal/routes";
-import { onboardingStepHref } from "@/lib/mentor/onboarding";
+import { notConnected } from "@/lib/backend";
+import type { MentorStep1Draft, MentorStep2Draft, MentorStep3Draft, MentorStep7Draft } from "@/lib/mentor/onboarding";
 
 export type ApprovalState = "pending" | "changes" | "rejected" | "approved";
 export const APPROVAL_STATES: ApprovalState[] = ["pending", "changes", "rejected", "approved"];
@@ -36,24 +32,19 @@ export interface ApprovalData {
   note: string;
   items: ChangeItem[];
   rejectReason: string;
+  /** What the mentor sent in onboarding (read-only "View my profile" sheet), from the server. */
+  answers: { step1: MentorStep1Draft; step2: MentorStep2Draft; step3: MentorStep3Draft; step7: MentorStep7Draft };
 }
 
-/** PROTOTYPE ONLY – remove before release: `state` is the prototype's ?state= switch. */
-export async function getApprovalStatus(state: string | undefined, now: number = Date.now()): Promise<ApprovalData> {
-  return {
-    now,
-    state: APPROVAL_STATES.find((s) => s === state) ?? "pending",
-    submittedAt: now - 2 * DAY, // the page prefers the time kept by step 7 when the browser has it
-    decidedAt: now,
-    note: "Thanks for applying. Please fix the two items below and submit again.",
-    items: [
-      { text: "Signed MoA: the signature on the last page is missing.", step: 7, href: `${mentorRoutes.onboardingStep(7)}#uploads`, clearDoc: "moa" },
-      { text: "Short bio: add one example of a project you led.", step: 2, href: onboardingStepHref(2) },
-    ],
-    rejectReason: "Your expertise does not match the domains our startups need right now.",
-  };
+/** Loads the mentor's approval status, the reviewer's note and items, and the reject reason from the server. */
+// Not connected yet: replace with the Supabase call described above.
+export async function getApprovalStatus(): Promise<ApprovalData> {
+  return notConnected("getApprovalStatus");
 }
 
+/** Deletes the rejected signed document so Step 6 opens with an empty uploader. */
+// Not connected yet: replace with the Supabase call described above.
 export async function clearSignedCopy(doc: "nda" | "moa"): Promise<void> {
-  demoClearSignedCopy(doc); // PROTOTYPE ONLY – remove before release
+  void doc;
+  return notConnected("clearSignedCopy");
 }

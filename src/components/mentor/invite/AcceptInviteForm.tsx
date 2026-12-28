@@ -8,10 +8,8 @@ import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { completeSignupPath, loginPath, LEGAL_PATHS, verifyEmailPath } from "@/lib/auth/routes";
-import { acceptInvitation } from "@/lib/mentor/invite";
+import { acceptInvitation, acceptInvitationWithGoogle } from "@/lib/mentor/invite";
 import { passwordScore } from "@/lib/validation";
-// PROTOTYPE ONLY – remove before release: a prefilled password and the wrong-Google-account demo.
-import { DEMO_INVITE_PASSWORD, DEMO_WRONG_GOOGLE_EMAIL } from "@/demo/mentor/inviteDemo";
 
 /** The three things a mentor does (decoration of the blue panel). */
 const BENEFITS = [
@@ -26,12 +24,34 @@ const BENEFITS = [
  * Passwords: at least 8 characters with 1 uppercase letter, 1 number and 1 symbol (same rules as signup).
  * Next is the e-mail code check, then the phone code check.
  */
-export function AcceptInviteForm({ email, token, googleMismatch }: { email: string; token?: string; googleMismatch: boolean }) {
+export function AcceptInviteForm({ email, token }: { email: string; token?: string }) {
   const router = useRouter();
-  const [password, setPassword] = useState(DEMO_INVITE_PASSWORD); // PROTOTYPE ONLY – remove before release: prefilled so reviewers can click straight through
-  const [confirm, setConfirm] = useState(DEMO_INVITE_PASSWORD); // PROTOTYPE ONLY – remove before release
+  // Both password boxes start empty: the mentor types their own password.
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState({ password: false, confirm: false });
   const [busy, setBusy] = useState(false);
+  // The Google e-mail the server returned when it did not match the invitation (null = no mismatch to show).
+  const [wrongGoogleEmail, setWrongGoogleEmail] = useState<string | null>(null);
+
+  /**
+   * "Continue with Google": the server compares the Google e-mail with the invited e-mail.
+   * Match: open "Complete signup". No match: show the e-mail Google returned and keep the mentor on this page.
+   */
+  async function handleGoogle() {
+    setBusy(true);
+    try {
+      const result = await acceptInvitationWithGoogle({ token });
+      if (result.status === "ok") {
+        router.push(completeSignupPath("mentor"));
+        return;
+      }
+      setWrongGoogleEmail(result.googleEmail);
+    } catch {
+      // Sign-in failed or the backend is not connected: the mentor can try again or set a password.
+    }
+    setBusy(false);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,21 +126,20 @@ export function AcceptInviteForm({ email, token, googleMismatch }: { email: stri
                   <p className="text-body-sm text-text-caption mt-1.5">This invitation is valid for 7 days. The email can&apos;t be changed.</p>
                 </div>
 
-                {/* Continue with Google. PROTOTYPE ONLY – remove before release: skips Google and opens the next screen.
-                    Production: Google OAuth; the server checks the Google e-mail equals the invited e-mail. */}
-                <GoogleButton className="mt-5" onClick={() => router.push(completeSignupPath("mentor"))}>
+                {/* Continue with Google: the server checks the Google e-mail equals the invited e-mail. */}
+                <GoogleButton className="mt-5" onClick={() => void handleGoogle()} disabled={busy}>
                   Continue with Google
                 </GoogleButton>
-                {!googleMismatch && (
+                {!wrongGoogleEmail && (
                   <p className="text-body-sm text-text-caption text-center mt-2">
                     Use the Google account for <span>{email}</span>
                   </p>
                 )}
-                {/* Screen 6a: the Google account does not match the invitation (PROTOTYPE ONLY – remove before release: ?google=mismatch shows it). */}
-                {googleMismatch && (
+                {/* Screen 6a: the Google account does not match the invitation. The e-mail shown is the one Google returned. */}
+                {wrongGoogleEmail && (
                   <div role="alert" className="mt-3 bg-error-container/50 rounded-xl sm:rounded-lg p-3.5 flex items-start gap-2.5">
                     <Icon name="error" size={20} filled className="text-status-error shrink-0 mt-0.5" />
-                    <p className="text-body-sm text-status-error">{`The Google account you chose (${DEMO_WRONG_GOOGLE_EMAIL}) doesn't match this invitation. Use ${email} or set a password.`}</p>
+                    <p className="text-body-sm text-status-error">{`The Google account you chose (${wrongGoogleEmail}) doesn't match this invitation. Use ${email} or set a password.`}</p>
                   </div>
                 )}
 

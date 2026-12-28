@@ -58,9 +58,10 @@ export function RequestSessionDialog({ mentor, onClose, onSent }: { mentor: Ment
 }
 
 function RequestForm({ mentor, onClose, onSent }: { mentor: MentorSummary; onClose: () => void; onSent: () => void }) {
-  // PROTOTYPE ONLY – remove before release: demo agenda so the form is never empty.
-  const [agenda, setAgenda] = useState("Review our pilot results and plan the next steps for a paid rollout.");
+  const [agenda, setAgenda] = useState("");
   const [error, setError] = useState(false);
+  // True when the request could not be sent (server problem), so the person can try again.
+  const [sendFailed, setSendFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -71,9 +72,12 @@ function RequestForm({ mentor, onClose, onSent }: { mentor: MentorSummary; onClo
       return;
     }
     setBusy(true);
+    setSendFailed(false);
     try {
       await sendSessionRequest({ mentorId: mentor.id, agenda: text });
       onSent();
+    } catch {
+      setSendFailed(true);
     } finally {
       setBusy(false);
     }
@@ -139,6 +143,11 @@ function RequestForm({ mentor, onClose, onSent }: { mentor: MentorSummary; onClo
               </p>
             )}
           </div>
+          {sendFailed && (
+            <p role="alert" className="text-body-sm text-status-error">
+              We could not send your request. Please try again.
+            </p>
+          )}
           {/* No date or time to choose (PRD S-15): AmpliNxt sets the date, time and meeting link. */}
           <p className="p-3.5 rounded-lg bg-surface-container-low flex items-start gap-2.5 text-body-sm text-on-surface-variant">
             <Icon name="info" size={20} className="text-primary-container shrink-0" />

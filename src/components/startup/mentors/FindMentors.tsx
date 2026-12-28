@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { MODEL_BADGES } from "@/demo/startup/mentorsData"; // PROTOTYPE ONLY – remove before release
+import { MODEL_BADGES } from "@/lib/startup/mentorTypes";
 import type { Mentor, MentorRequest } from "@/lib/startup/mentorTypes";
 import { MentorCard } from "./MentorCard";
 

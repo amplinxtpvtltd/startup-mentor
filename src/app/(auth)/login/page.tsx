@@ -3,8 +3,6 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { parseRole, ROLES, type Role } from "@/lib/auth/role";
 import { loginPath } from "@/lib/auth/routes";
-// PROTOTYPE ONLY – remove before release: fake prefilled login values.
-import { demoLoginDefaults } from "@/demo/authDemo";
 
 export const metadata: Metadata = { title: "Login" };
 
@@ -29,7 +27,6 @@ export default async function LoginPage({
         key={role} // a new role starts a fresh form
         role={role}
         roleHrefs={roleHrefs}
-        defaults={demoLoginDefaults(role)} // PROTOTYPE ONLY – remove before release
       />
     </AuthShell>
   );

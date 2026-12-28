@@ -4,21 +4,18 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { isLinkedIn } from "@/lib/mentor/profile";
-import { saveOnboardingDraft, PHOTO_MAX_BYTES, PHOTO_TYPES, type MentorStep1Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
+import { saveOnboardingDraft, EMPTY_STEP1, PHOTO_MAX_BYTES, PHOTO_TYPES, type MentorStep1Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { STATES } from "@/lib/startup/options";
-import { readStored } from "@/lib/storage";
 import { useAutosave } from "@/lib/useAutosave";
 import { useMounted } from "@/lib/useMounted";
-// PROTOTYPE ONLY – remove before release: prefilled values and the browser-kept draft.
-import { DEMO_STEP1, onboardingKey } from "@/demo/mentor/onboardingDemo";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
 const saveStep1 = (data: MentorStep1Draft) => saveOnboardingDraft("step1", data);
 const TITLE = "Personal details";
 const SUBTITLE = "Startups see these details on your mentor profile.";
 
-/** "Anil Mehta" becomes "AM". */
+/** A full name such as "First Last" becomes "FL". */
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0] ?? "").charAt(0) + (parts.length > 1 ? (parts[parts.length - 1] ?? "").charAt(0) : "")).toUpperCase() || "?";
@@ -27,7 +24,7 @@ function initialsOf(name: string): string {
 type Errors = { fullName?: boolean; city?: boolean; state?: boolean; linkedin?: boolean; photo?: boolean };
 
 /** Step 1 of the Mentor onboarding: Personal details (Mentor PRD M-09). */
-export function Step1Form({ account, serverDraft, demoErrors }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null; demoErrors: boolean }) {
+export function Step1Form({ account, serverDraft }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null }) {
   const mounted = useMounted();
   if (!mounted) {
     return (
@@ -36,17 +33,14 @@ export function Step1Form({ account, serverDraft, demoErrors }: { account: Onboa
       </MentorWizardFrame>
     );
   }
-  return <Step1Editor account={account} serverDraft={serverDraft} demoErrors={demoErrors} />;
+  return <Step1Editor account={account} serverDraft={serverDraft} />;
 }
 
-function Step1Editor({ account, serverDraft, demoErrors }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null; demoErrors: boolean }) {
+function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<MentorStep1Draft>(() => {
-    const start = readStored<MentorStep1Draft | null>(onboardingKey("step1"), null) ?? serverDraft ?? { ...DEMO_STEP1, fullName: account.fullName || DEMO_STEP1.fullName };
-    // PROTOTYPE ONLY – remove before release: ?demo=errors shows screen 9a.
-    return demoErrors ? { ...start, city: "", linkedin: "linkedin.com/in/example-anil" } : start;
-  });
-  const [errors, setErrors] = useState<Errors>(() => (demoErrors ? { city: true, linkedin: true, photo: true } : {}));
+  // Start from the draft the server sent; otherwise empty, with the name from the signed-in account.
+  const [form, setForm] = useState<MentorStep1Draft>(() => serverDraft ?? { ...EMPTY_STEP1, fullName: account.fullName });
+  const [errors, setErrors] = useState<Errors>({});
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const { saving, savedAt } = useAutosave(saveStep1, form);
   const photoInput = useRef<HTMLInputElement>(null);

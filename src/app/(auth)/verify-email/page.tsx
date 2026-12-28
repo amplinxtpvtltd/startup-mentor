@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { OtpScreen } from "@/components/auth/OtpScreen";
-import { maskEmail } from "@/lib/format";
 import { parseRole } from "@/lib/auth/role";
-// PROTOTYPE ONLY – remove before release: fake email, fake code.
-import { DEMO_ACCOUNTS, DEMO_OTP_CODES } from "@/demo/authDemo";
+import { getCodeTarget } from "@/lib/auth/api";
 
 export const metadata: Metadata = { title: "Verify your email" };
 
@@ -20,14 +18,14 @@ export default async function VerifyEmailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const role = parseRole((await searchParams).role);
+  const maskedTarget = await getCodeTarget("email"); // masked email from the server session
 
   return (
     <AuthShell role={role}>
       <OtpScreen
         kind="email"
         role={role}
-        maskedTarget={maskEmail(DEMO_ACCOUNTS[role].email)} // PROTOTYPE ONLY – remove before release
-        defaultCode={DEMO_OTP_CODES.email} // PROTOTYPE ONLY – remove before release
+        maskedTarget={maskedTarget}
       />
     </AuthShell>
   );

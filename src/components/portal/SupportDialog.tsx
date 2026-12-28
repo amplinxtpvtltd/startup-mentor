@@ -7,8 +7,6 @@ import { useToast } from "@/components/ui/Toast";
 import { Textarea } from "@/components/ui/Textarea";
 import { SUPPORT_MAX, SUPPORT_MIN, sendSupportMessage } from "@/lib/portal/api";
 import { usePortalSession } from "@/lib/portal/session-context";
-// PROTOTYPE ONLY – remove before release: sample text so the box is not empty on first open.
-import { DEMO_SUPPORT_MESSAGE } from "@/demo/portalDemo";
 
 /**
  * "Support" pop-up: a message box to the AmpliNxt team (same in both portals).
@@ -39,7 +37,7 @@ export function SupportDialog({ open, onClose, pagePath }: { open: boolean; onCl
 
 function SupportForm({ email, pagePath, onClose }: { email: string; pagePath: string; onClose: () => void }) {
   const { showToast } = useToast();
-  const [message, setMessage] = useState(DEMO_SUPPORT_MESSAGE); // PROTOTYPE ONLY – remove before release (use "" in production)
+  const [message, setMessage] = useState(""); // starts empty every time the pop-up opens
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
 

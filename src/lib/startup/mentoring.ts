@@ -15,10 +15,8 @@
  *    the agenda length (20 to 400 characters) and rate-limits requests. AmpliNxt is notified.
  *  - withdrawSessionRequest: only the startup's own pending request can be withdrawn.
  *  - submitSessionFeedback: upsert into `session_ratings` (1 to 5 stars, text up to 500 characters).
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: fake data / behaviour used until Supabase is connected.
-import { buildDemoMentoring, demoSendRequest, demoSubmitFeedback, demoWithdrawRequest } from "@/demo/startup/sessionsDemo";
+import { notConnected } from "@/lib/backend";
 
 /** An upcoming mentoring session set by AmpliNxt. Times are milliseconds (UTC). */
 export interface UpcomingMentoringSession {
@@ -81,21 +79,29 @@ export const AGENDA_MIN = 20;
 export const AGENDA_MAX = 400;
 export const FEEDBACK_MAX = 500;
 
+// Not connected yet: replace with the Supabase call described above.
 export async function getMentoringSessions(): Promise<MentoringData> {
-  return buildDemoMentoring(Date.now()); // PROTOTYPE ONLY – remove before release
+  return notConnected("getMentoringSessions");
 }
 
 /** Sends a session request to AmpliNxt. The mentor is fixed by the page the person came from. */
+// Not connected yet: replace with the Supabase call described above.
 export async function sendSessionRequest(input: { mentorId: string; agenda: string }): Promise<void> {
-  demoSendRequest(input.mentorId, input.agenda.slice(0, AGENDA_MAX)); // PROTOTYPE ONLY – remove before release
+  void input;
+  return notConnected("sendSessionRequest");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function withdrawSessionRequest(id: string): Promise<void> {
-  demoWithdrawRequest(id); // PROTOTYPE ONLY – remove before release
+  void id;
+  return notConnected("withdrawSessionRequest");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function submitSessionFeedback(sessionId: string, input: { stars: number; text: string }): Promise<void> {
-  demoSubmitFeedback(sessionId, { stars: input.stars, text: input.text.trim().slice(0, FEEDBACK_MAX) }); // PROTOTYPE ONLY – remove before release
+  void sessionId;
+  void input;
+  return notConnected("submitSessionFeedback");
 }
 
 /** The Join button opens from 15 minutes before the start until the end of the session. */

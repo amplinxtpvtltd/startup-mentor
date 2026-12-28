@@ -6,15 +6,17 @@
  *  - sendOffer: POST { startupId, focus, note } (the server checks the mentor has a free slot and has not already
  *    offered to this startup, and records who sent it and when).
  *  - withdrawOffer: POST { startupId } to withdraw an offer that AmpliNxt has not reviewed yet.
- *  - Then delete the `@/demo` folder (search "PROTOTYPE ONLY – remove before release").
  */
-// PROTOTYPE ONLY – remove before release: the demo keeps offers in browser storage.
-import { saveSentOffer, saveWithdrawnOffer } from "@/demo/mentor/mentorStore";
+import { notConnected } from "@/lib/backend";
 
+// Not connected yet: replace with the Supabase call described above.
 export async function withdrawOffer(startupId: string): Promise<void> {
-  saveWithdrawnOffer(startupId); // PROTOTYPE ONLY – remove before release
+  void startupId;
+  return notConnected("withdrawOffer");
 }
 
+// Not connected yet: replace with the Supabase call described above.
 export async function sendOffer(offer: { startupId: string; focus: string[]; note: string }): Promise<void> {
-  saveSentOffer({ ...offer, at: Date.now() }); // PROTOTYPE ONLY – remove before release
+  void offer;
+  return notConnected("sendOffer");
 }

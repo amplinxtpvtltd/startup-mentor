@@ -6,9 +6,9 @@ import { getMentorRequest } from "@/lib/mentor/api";
 export const metadata: Metadata = { title: "Startup request" };
 
 /** One assigned startup (/mentor/requests/[id], Mentor PRD M-18). */
-export default async function MentorRequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ demo?: string }> }) {
-  const [{ id }, { demo }] = await Promise.all([params, searchParams]);
-  const detail = await getMentorRequest(id, demo); // `demo` is the prototype's ?demo= switch (PROTOTYPE ONLY – remove before release)
+export default async function MentorRequestPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const detail = await getMentorRequest(id);
   if (!detail) notFound(); // bad or old link: shows not-found.tsx inside the portal frame
   return <RequestDetailScreen detail={detail} />;
 }

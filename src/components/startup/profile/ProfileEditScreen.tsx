@@ -12,9 +12,6 @@ import { startupRoutes } from "@/lib/portal/routes";
 import { isOptionalHttpsUrl } from "@/lib/safeUrl";
 import { CATEGORIES, FUNDING, STAGES, STATES, TEAM_SIZES, type CategoryKey, type FundingKey, type StageKey, type TeamSizeKey } from "@/lib/startup/options";
 import { cancelPendingChange, saveProfileEdits, type DocId, type PendingChange, type ProfileData, type StartupProfile, type StoredDoc } from "@/lib/startup/profile";
-// PROTOTYPE ONLY – remove before release: the demo reads/keeps the profile in this browser and shows one sample request.
-import { demoDefaultPending } from "@/demo/startup/profileDemo";
-import { useDemoProfile } from "@/demo/startup/useDemoProfile";
 import { DocumentsEditor } from "./DocumentsEditor";
 import { EditPendingBanner } from "./EditPendingBanner";
 import styles from "./edit.module.css";
@@ -118,12 +115,12 @@ const SectionTitle = ({ id, icon, children }: { id: string; icon: string; childr
 /**
  * Profile edit (Startup PRD S-17).
  *
- * Wrapper that loads the saved profile and restarts the form whenever the saved data changes
- * (after a save, a cancelled request or a demo approval), so the form always starts from the truth.
+ * Wrapper that takes the saved profile from the server and restarts the form whenever that
+ * data changes (the page refreshes after a save or a cancelled request), so the form always
+ * starts from the truth.
  */
 export function ProfileEditScreen({ data }: { data: ProfileData }) {
-  // PROTOTYPE ONLY – remove before release: the demo keeps these in browser storage and shows one sample request.
-  const { profile, pending, savedAt } = useDemoProfile(data, useMemo(() => demoDefaultPending(data.preparedAt), [data.preparedAt]));
+  const { profile, pending, savedAt } = data;
   return <EditForm key={JSON.stringify([profile, pending, savedAt])} profile={profile} pending={pending} savedAt={savedAt} />;
 }
 
@@ -186,6 +183,8 @@ function EditForm({ profile, pending, savedAt }: { profile: StartupProfile; pend
       if (result.sent) parts.push(`${result.sent} sent for approval`);
       showToast(parts.length ? `Saved: ${parts.join(", ")}.` : "Nothing changed.", "success", "above-bar");
       if (result.sent) window.scrollTo({ top: 0, behavior: "smooth" });
+      // Reload the page data so the form, banner and "Last saved" show what the server now holds.
+      router.refresh();
     } catch {
       showToast("We could not save your changes. Please try again.", "error", "above-bar");
     } finally {
@@ -193,9 +192,15 @@ function EditForm({ profile, pending, savedAt }: { profile: StartupProfile; pend
     }
   }
 
+  /** Withdraws one open change request on the server, then reloads the page data. */
   async function handleCancelRequest(key: string) {
-    await cancelPendingChange(key);
-    showToast("Change request cancelled", "success", "above-bar");
+    try {
+      await cancelPendingChange(key);
+      showToast("Change request cancelled", "success", "above-bar");
+      router.refresh();
+    } catch {
+      showToast("We could not cancel the request. Please try again.", "error", "above-bar");
+    }
   }
 
   const field = (id: string) => `${ids}-${id}`;
@@ -222,7 +227,7 @@ function EditForm({ profile, pending, savedAt }: { profile: StartupProfile; pend
           <p className="text-body-md text-text-caption mt-1">Most changes publish straight away. Fields marked &quot;Requires approval&quot; are checked by AmpliNxt first.</p>
         </section>
 
-        <EditPendingBanner pending={pending} onCancel={(key) => void handleCancelRequest(key)} onDecided={(message) => showToast(message, "success", "above-bar")} />
+        <EditPendingBanner pending={pending} onCancel={(key) => void handleCancelRequest(key)} />
 
         <form id="profile-edit-form" onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-8 flex flex-col gap-5">

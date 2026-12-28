@@ -1,16 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { startupRoutes } from "@/lib/portal/routes";
 import { useStartupSession } from "@/lib/portal/session-context";
 import { joinSessionWaitlist, registerForSession, type BootCampData } from "@/lib/startup/bootcamp";
-import { useStoredValue } from "@/lib/useStoredValue";
 import { replaceUrlHash, useUrlHash } from "@/lib/useUrlHash";
-// PROTOTYPE ONLY – remove before release: the demo remembers what this browser registered for.
-import { CHOICES_KEY, NO_CHOICES, applyChoices } from "@/demo/startup/bootcampDemo";
 import { AttendanceTab } from "./AttendanceTab";
 import { CalendarView } from "./CalendarView";
 import { SessionCard } from "./SessionCard";
@@ -33,6 +31,7 @@ const CLOCK_TICK_MS = 30_000;
 export function BootCampScreen({ data }: { data: BootCampData }) {
   const { access } = useStartupSession();
   const { showToast } = useToast();
+  const router = useRouter();
 
   // Current time for the Join rule. Starts from the server's time, then ticks.
   const [now, setNow] = useState(data.preparedAt);
@@ -41,9 +40,8 @@ export function BootCampScreen({ data }: { data: BootCampData }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Sessions with what this browser chose (PROTOTYPE ONLY – remove before release; production sends final statuses).
-  const choices = useStoredValue(CHOICES_KEY, NO_CHOICES);
-  const upcoming = useMemo(() => applyChoices(data.upcoming, choices), [data.upcoming, choices]);
+  // Sessions exactly as the server sent them (seats and registration status are decided on the server).
+  const upcoming = data.upcoming;
 
   const hash = useUrlHash();
   const tab: TabId = (TABS as readonly string[]).includes(hash) ? (hash as TabId) : "upcoming";
@@ -55,12 +53,22 @@ export function BootCampScreen({ data }: { data: BootCampData }) {
   const open = access === "ONBOARDED";
 
   async function handleRegister(id: string, title: string) {
-    await registerForSession(id);
-    showToast(`Registered for "${title}"`);
+    try {
+      await registerForSession(id);
+      showToast(`Registered for "${title}"`);
+      router.refresh(); // load the new status from the server
+    } catch {
+      showToast("We could not register you. Please try again.", "error");
+    }
   }
   async function handleWaitlist(id: string) {
-    await joinSessionWaitlist(id);
-    showToast("Added to the waitlist. We will email you if a seat opens.");
+    try {
+      await joinSessionWaitlist(id);
+      showToast("Added to the waitlist. We will email you if a seat opens.");
+      router.refresh(); // load the new status from the server
+    } catch {
+      showToast("We could not add you to the waitlist. Please try again.", "error");
+    }
   }
 
   /** From the calendar: back to the list and highlight the session's card for a moment. */
