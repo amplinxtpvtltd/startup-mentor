@@ -1,0 +1,115 @@
+# ---------------------------------------------------------------------------
+# GitLab CI/CD: Startup + Mentor portal  →  Docker container on the VM
+#
+# Flow: push to GitHub main → mirror copies it to GitLab → this pipeline runs:
+#   1. check   lint + typecheck (in a throw-away Node container)
+#   2. deploy  build the image, replace the running container, wait until it is
+#              healthy; if it is not, put the previous container back (rollback)
+#
+# Runs ONLY on the runner installed on the VM (tag "vm", shell executor,
+# protected branches only). That runner can control Docker, which is
+# root-level access to the VM: keep it locked to this project and to main.
+#
+# Variables to set in GitLab → Settings → CI/CD → Variables
+# (tick "Protect variable"; never put values in this file):
+#   NEXT_PUBLIC_SUPABASE_URL              browser-safe, written into the build
+#   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY  browser-safe, written into the build
+# The secret key (SUPABASE_SECRET_KEY) is not passed yet because the app does
+# not use it yet. When it does, pass it at run time with -e, never at build.
+# ---------------------------------------------------------------------------
+
+stages:
+  - check
+  - deploy
+
+variables:
+  APP_NAME: mentor-startup                  # container and image name on the VM
+  APP_PORT: "3000"                          # port on the VM (container listens on 3000)
+  # 0.0.0.0 = reachable from the internal network for review.
+  # Change to 127.0.0.1 once the HTTPS reverse proxy is in front (System Design §2.1).
+  APP_BIND: "0.0.0.0"
+  NODE_IMAGE: node:22.14.0-alpine3.21       # same pinned Node as the Dockerfile
+
+# Run pipelines only for the default branch (main). Other branches do nothing.
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# 1. Lint + typecheck. Runs as the runner's own user (not root) so the files it
+#    creates can be cleaned up by the next job; HOME=/tmp gives npm a cache folder.
+check:
+  stage: check
+  tags: [vm]
+  script:
+    - >
+      docker run --rm
+      --user "$(id -u):$(id -g)" -e HOME=/tmp
+      -v "$CI_PROJECT_DIR":/app -w /app
+      "$NODE_IMAGE"
+      sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck"
+
+# 2. Build and replace the container. resource_group = only one deploy at a time.
+deploy:
+  stage: deploy
+  tags: [vm]
+  resource_group: vm-mentor-startup
+  environment:
+    name: production
+  script:
+    - |
+      set -eu
+
+      # Stop early with a clear message if a required variable is missing.
+      : "${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in GitLab CI/CD variables}"
+      : "${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in GitLab CI/CD variables}"
+
+      # Image tagged with the commit ID (never "latest"), so every deploy is traceable.
+      IMAGE="$APP_NAME:$CI_COMMIT_SHORT_SHA"
+      echo "Building $IMAGE"
+      docker build \
+        --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" \
+        --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" \
+        -t "$IMAGE" .
+
+      # Keep the running container as "-previous" so we can roll back to it.
+      docker rm -f "$APP_NAME-previous" >/dev/null 2>&1 || true
+      if docker container inspect "$APP_NAME" >/dev/null 2>&1; then
+        docker stop "$APP_NAME" >/dev/null
+        docker rename "$APP_NAME" "$APP_NAME-previous"
+      fi
+
+      # Start the new container: auto-restart, memory/CPU limits for the shared
+      # 8 GB VM, no extra Linux privileges.
+      docker run -d --name "$APP_NAME" \
+        --restart unless-stopped \
+        -p "$APP_BIND:$APP_PORT:3000" \
+        --memory 768m --cpus 1 \
+        --cap-drop ALL --security-opt no-new-privileges \
+        "$IMAGE" >/dev/null
+
+      # Wait up to ~3 minutes for the Dockerfile health check to report "healthy".
+      STATUS=starting
+      for i in $(seq 1 36); do
+        STATUS=$(docker inspect -f '{{.State.Health.Status}}' "$APP_NAME" 2>/dev/null || echo missing)
+        [ "$STATUS" = healthy ] || [ "$STATUS" = unhealthy ] || [ "$STATUS" = missing ] && break
+        sleep 5
+      done
+
+      # Not healthy → show its last logs, remove it, and bring the previous one back.
+      if [ "$STATUS" != healthy ]; then
+        echo "New container is $STATUS - rolling back"
+        docker logs --tail 50 "$APP_NAME" || true
+        docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
+        if docker container inspect "$APP_NAME-previous" >/dev/null 2>&1; then
+          docker rename "$APP_NAME-previous" "$APP_NAME"
+          docker start "$APP_NAME" >/dev/null
+          echo "Previous version restored"
+        fi
+        exit 1
+      fi
+
+      # Healthy → remove the old container and keep only the 3 newest images
+      # (older ones are deleted to save disk; redeploy an old commit to roll back further).
+      docker rm -f "$APP_NAME-previous" >/dev/null 2>&1 || true
+      docker image ls "$APP_NAME" --format '{{.Tag}}' | tail -n +4 | xargs -r -I{} docker rmi "$APP_NAME:{}" >/dev/null 2>&1 || true
+      echo "Deployed $IMAGE on port $APP_PORT"
