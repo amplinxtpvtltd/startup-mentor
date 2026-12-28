@@ -420,7 +420,7 @@ begin
     -- Same type and size rules as startup_documents (pitch: PDF 20 MB; others: PDF/JPEG 10 MB).
     if (v_doc ->> 'mime') not in ('application/pdf', 'image/jpeg')
        or (v_key = 'pitch' and (v_doc ->> 'mime') <> 'application/pdf')
-       or coalesce((v_doc ->> 'size')::integer, 0) not between 1 and case when v_key = 'pitch' then 20971520 else 10485760 end
+       or coalesce((v_doc ->> 'size')::integer, 0) not between 1 and (case when v_key = 'pitch' then 20971520 else 10485760 end)
        or char_length(coalesce(v_doc ->> 'name', '')) not between 1 and 200 then
       raise exception 'invalid_document';
     end if;
