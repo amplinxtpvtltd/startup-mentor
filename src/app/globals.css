@@ -118,6 +118,13 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Edge adds its own password eye and clear icon. Hide them, because our password
+   fields have their own show/hide button (otherwise two eyes appear). */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 /* Material Symbols icons: `icon-fill` switches an icon to its filled style. */
 .icon-fill {
   font-variation-settings: "FILL" 1;
