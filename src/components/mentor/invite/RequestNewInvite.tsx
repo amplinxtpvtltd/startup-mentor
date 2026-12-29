@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { signupPath } from "@/lib/auth/routes";
-import { requestNewInvitation } from "@/lib/mentor/invite";
+import { requestNewInvitation } from "@/lib/auth/api";
 
 /**
  * The actions of the "invitation expired" page: "Request a new invitation" (it turns grey and says "Request sent"
  * once the server accepts it) and a link to join by signing up instead (PRD §2: two ways to join).
  * The server allows one request per link, so a second click or a reload cannot send it twice.
  */
-export function RequestNewInvite() {
+export function RequestNewInvite({ token }: { token?: string }) {
   // True once the server confirmed the request.
   const [sent, setSent] = useState(false);
   // True while the request is on its way (stops double clicks).
@@ -21,7 +21,7 @@ export function RequestNewInvite() {
   async function handleRequest() {
     setBusy(true);
     try {
-      await requestNewInvitation();
+      await requestNewInvitation(token);
       setSent(true);
     } catch {
       // Nothing was sent: leave the button enabled for another try.

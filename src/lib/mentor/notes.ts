@@ -1,13 +1,11 @@
 /**
  * Session notes and the mentor's feedback (Mentor PRD M-20 and M-23).
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - saveSessionNotes: POST { sessionId, html } to the API. The server cleans the HTML again with the same
- *    allowed tags (`parseNotes`), stores it, logs who saved and when, marks the session "Notes added", and
- *    notifies the startup. Reject notes over 2,000 characters.
- *  - saveSessionFeedback: POST { sessionId, rating, comment }. Only AmpliNxt (Superadmin) sees the rating, never the startup.
+ * The database checks that the session belongs to this mentor and has started, refuses any HTML tag that is not
+ * on the short allowed list, and tells the startup when notes are added. Only AmpliNxt sees the rating, never the startup.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
+import { cleanNotesHtml } from "./notesHtml";
 
 /** Longest notes (plain text characters) and longest feedback comment. */
 export const MAX_NOTES = 2000;
@@ -20,18 +18,15 @@ export interface SessionFeedback {
   at: number;
 }
 
-// Not connected yet: replace with the Supabase call described above.
 /** Saves the notes. Resolves with the time they were saved; throws when the save did not go through. */
 export async function saveSessionNotes(sessionId: string, html: string): Promise<number> {
-  void sessionId;
-  void html;
-  return notConnected("saveSessionNotes");
+  const { data, error } = await createClient().rpc("save_session_notes", { p_session_id: sessionId, p_html: cleanNotesHtml(html) });
+  if (error) throw error;
+  return Date.parse(data as string);
 }
 
-// Not connected yet: replace with the Supabase call described above.
 /** Saves the mentor's rating (1 to 5) and optional comment for one session. Throws when it did not go through. */
 export async function saveSessionFeedback(sessionId: string, feedback: SessionFeedback): Promise<void> {
-  void sessionId;
-  void feedback;
-  return notConnected("saveSessionFeedback");
+  const { error } = await createClient().rpc("rate_session", { p_session_id: sessionId, p_rating: feedback.rating, p_comment: feedback.comment });
+  if (error) throw error;
 }

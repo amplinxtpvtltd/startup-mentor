@@ -8,15 +8,10 @@
  *  - The startup's rating and feedback go to AmpliNxt only (decided 8 Dec 2026). The mentor never sees them.
  *  - The Join link opens only from 15 minutes before the start until the end.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getMentoringSessions: `sessions` of this startup's assignments, `session_notes` shared with the startup,
- *    `requests` (type "session") of this startup, `session_ratings` (own rows). RLS: own rows only.
- *  - sendSessionRequest: insert a `requests` row (status "pending"); the server checks the mentor exists,
- *    the agenda length (20 to 400 characters) and rate-limits requests. AmpliNxt is notified.
- *  - withdrawSessionRequest: only the startup's own pending request can be withdrawn.
- *  - submitSessionFeedback: upsert into `session_ratings` (1 to 5 stars, text up to 500 characters).
+ * This file is safe for the browser: types, helpers and the actions a button calls.
+ * The page data is loaded on the server in `mentoring.data.ts`.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
 
 /** An upcoming mentoring session set by AmpliNxt. Times are milliseconds (UTC). */
 export interface UpcomingMentoringSession {
@@ -25,7 +20,7 @@ export interface UpcomingMentoringSession {
   topic: string;
   at: number;
   minutes: number;
-  /** Meeting link. Production sends it with the session. */
+  /** Meeting link, sent only from 15 minutes before the start until the end; "" otherwise. */
   joinUrl: string;
 }
 
@@ -79,29 +74,26 @@ export const AGENDA_MIN = 20;
 export const AGENDA_MAX = 400;
 export const FEEDBACK_MAX = 500;
 
-// Not connected yet: replace with the Supabase call described above.
-export async function getMentoringSessions(): Promise<MentoringData> {
-  return notConnected("getMentoringSessions");
-}
-
-/** Sends a session request to AmpliNxt. The mentor is fixed by the page the person came from. */
-// Not connected yet: replace with the Supabase call described above.
+/** Sends a session request to AmpliNxt. The database checks the mentor, the agenda length and the open-request limit. */
 export async function sendSessionRequest(input: { mentorId: string; agenda: string }): Promise<void> {
-  void input;
-  return notConnected("sendSessionRequest");
+  const { error } = await createClient().rpc("request_mentor_session", { p_mentor_id: input.mentorId, p_agenda: input.agenda });
+  if (error) throw error;
 }
 
-// Not connected yet: replace with the Supabase call described above.
+/** Takes back the startup's own request while it is still waiting. */
 export async function withdrawSessionRequest(id: string): Promise<void> {
-  void id;
-  return notConnected("withdrawSessionRequest");
+  const { error } = await createClient().rpc("withdraw_my_request", { p_request_id: id });
+  if (error) throw error;
 }
 
-// Not connected yet: replace with the Supabase call described above.
+/** Saves the rating of a session that has ended (AmpliNxt only sees it). */
 export async function submitSessionFeedback(sessionId: string, input: { stars: number; text: string }): Promise<void> {
-  void sessionId;
-  void input;
-  return notConnected("submitSessionFeedback");
+  const { error } = await createClient().rpc("rate_session", {
+    p_session_id: sessionId,
+    p_rating: input.stars,
+    p_comment: input.text,
+  });
+  if (error) throw error;
 }
 
 /** The Join button opens from 15 minutes before the start until the end of the session. */

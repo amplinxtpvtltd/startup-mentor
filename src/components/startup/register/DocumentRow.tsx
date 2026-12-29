@@ -3,14 +3,7 @@
 import { useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { formatFileSize } from "@/lib/startup/onboarding";
-import type { RegistrationDoc } from "@/lib/startup/registration";
-
-export interface PickedFile {
-  name: string;
-  size: number;
-  /** Temporary link to preview a file picked in THIS visit (not saved; the file goes to private storage). */
-  url?: string;
-}
+import type { RegistrationDoc, UploadedDoc } from "@/lib/startup/registration";
 
 /** A small text + icon button (label hides on phones). */
 function ActionButton({ label, icon, className, onClick }: { label: string; icon: string; className: string; onClick: () => void }) {
@@ -34,6 +27,7 @@ function ActionButton({ label, icon, className, onClick }: { label: string; icon
 export function DocumentRow({
   doc,
   file,
+  busy,
   error,
   onPick,
   onRemove,
@@ -41,7 +35,9 @@ export function DocumentRow({
   rowRef,
 }: {
   doc: RegistrationDoc;
-  file: PickedFile | undefined;
+  file: UploadedDoc | undefined;
+  /** The file is being uploaded or removed: the buttons wait. */
+  busy: boolean;
   error: string;
   onPick: (file: File) => void;
   onRemove: () => void;
@@ -51,11 +47,13 @@ export function DocumentRow({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const pick = () => input.current?.click();
+  const pick = () => {
+    if (!busy) input.current?.click();
+  };
   const types: readonly string[] = doc.types;
 
   function take(picked: File | undefined) {
-    if (!picked) return;
+    if (!picked || busy) return;
     if (!types.includes(picked.type)) return onError(types.length > 1 ? "Use a PDF or JPG file." : "Use a PDF file.");
     if (picked.size > doc.maxMB * 1024 * 1024) return onError(`File is larger than ${doc.maxMB} MB.`);
     onPick(picked);
@@ -103,7 +101,7 @@ export function DocumentRow({
             <Icon name="cloud_upload" size={26} />
           </span>
           <span className="text-title text-on-surface">
-            <span className="text-primary-container">Upload pitch deck</span>
+            <span className="text-primary-container">{busy ? "Uploading…" : "Upload pitch deck"}</span>
             <span className="hidden sm:inline"> or drag &amp; drop</span>
           </span>
           <span className="text-body-sm text-text-caption mt-1">{doc.hint}</span>
@@ -131,7 +129,9 @@ export function DocumentRow({
             )}
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {file ? (
+            {file && busy ? (
+              <span className="text-body-sm text-text-caption" role="status">Working…</span>
+            ) : file ? (
               <>
                 {file.url && <ActionButton label="Preview" icon="visibility" className="text-primary-container hover:bg-surface-container-low" onClick={() => window.open(file.url, "_blank", "noopener")} />}
                 <ActionButton label="Replace" icon="sync" className="text-secondary hover:bg-surface-container-low" onClick={pick} />
@@ -140,7 +140,7 @@ export function DocumentRow({
             ) : (
               <button type="button" aria-label={`Upload ${doc.label}`} onClick={pick} className="h-9 px-3 rounded-lg bg-surface-container-low hover:bg-[#e6eeff] text-primary-container text-label-md inline-flex items-center gap-1 transition-colors">
                 <Icon name="upload" size={18} />
-                <span>Upload</span>
+                <span>{busy ? "Uploading…" : "Upload"}</span>
               </button>
             )}
           </div>

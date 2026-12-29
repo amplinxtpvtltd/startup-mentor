@@ -5,12 +5,14 @@ import { Icon } from "./Icon";
  * A coloured message box above a form.
  * - `error`   red:   something failed (wrong code, account locked).
  * - `warning` amber: needs attention but is not a failure.
+ * - `success` green: something was saved.
  *
  * `role="alert"` makes screen readers read it out as soon as it appears.
  */
 const STYLES = {
   error: { box: "bg-error-container/50", text: "text-status-error", icon: "error" },
   warning: { box: "bg-[#ffdcbc]/60", text: "text-[#683d00]", icon: "warning" },
+  success: { box: "bg-status-success/10", text: "text-status-success", icon: "check_circle" },
 } as const;
 
 export function Alert({

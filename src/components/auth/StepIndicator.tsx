@@ -16,6 +16,9 @@ export const STEP_FLOWS = {
   email: ["Account", "Verify email", "Verify phone"],
   /** Google signup: no email check, so two steps. */
   google: ["Account", "Verify phone"],
+  /** The same two journeys while phone codes are switched off (no SMS provider yet). */
+  emailNoPhone: ["Account", "Verify email"],
+  googleNoPhone: ["Account"],
   /** Forgot password. */
   reset: ["Email", "Verify code", "New password"],
 } as const;

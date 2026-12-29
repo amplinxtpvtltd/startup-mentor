@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ApplicationScreen } from "@/components/startup/application/ApplicationScreen";
-import { getApplication } from "@/lib/startup/application";
+import { getApplication } from "@/lib/startup/application.data";
 
 export const metadata: Metadata = { title: "Application & Selection - AECO Collective" };
 

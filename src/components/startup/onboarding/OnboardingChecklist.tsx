@@ -78,7 +78,7 @@ export function OnboardingChecklist({
     setUploadError(false);
     setActionError("");
     try {
-      await uploadOnboardingDocument(key, { name: file.name, size: file.size });
+      await uploadOnboardingDocument(key, file);
       router.refresh();
     } catch {
       setActionError("Could not save the file. Please try again.");

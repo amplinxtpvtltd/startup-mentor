@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SubmissionSuccess } from "@/components/startup/register/SubmissionSuccess";
-import { getSubmissionReceipt } from "@/lib/startup/registration";
+import { getSubmissionReceipt } from "@/lib/startup/registration.data";
 
 export const metadata: Metadata = { title: "Application submitted" };
 

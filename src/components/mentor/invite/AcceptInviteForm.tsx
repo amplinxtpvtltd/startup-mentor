@@ -7,8 +7,8 @@ import { GoogleButton } from "@/components/auth/GoogleButton";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { PasswordField } from "@/components/ui/PasswordField";
-import { completeSignupPath, loginPath, LEGAL_PATHS, verifyEmailPath } from "@/lib/auth/routes";
-import { acceptInvitation, acceptInvitationWithGoogle } from "@/lib/mentor/invite";
+import { loginPath, LEGAL_PATHS, verifyEmailPath } from "@/lib/auth/routes";
+import { acceptInvitation, acceptInvitationWithGoogle } from "@/lib/auth/api";
 import { passwordScore } from "@/lib/validation";
 
 /** The three things a mentor does (decoration of the blue panel). */
@@ -22,35 +22,41 @@ const BENEFITS = [
  * "Accept invitation" (Mentor PRD M-06): a mentor opens the link AmpliNxt e-mailed and either continues with
  * Google or sets a password. The invited e-mail comes from the invitation token on the server and cannot be changed.
  * Passwords: at least 8 characters with 1 uppercase letter, 1 number and 1 symbol (same rules as signup).
- * Next is the e-mail code check, then the phone code check.
+ * Next is the e-mail code check.
  */
-export function AcceptInviteForm({ email, token }: { email: string; token?: string }) {
+export function AcceptInviteForm({
+  email,
+  token,
+  googleReady,
+  wrongGoogleAccount,
+}: {
+  email: string;
+  token?: string;
+  /** Google login is switched on in Supabase; otherwise its button is left out. */
+  googleReady: boolean;
+  /** The mentor just chose a Google account with another email (the server compared them). */
+  wrongGoogleAccount: boolean;
+}) {
   const router = useRouter();
   // Both password boxes start empty: the mentor types their own password.
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState({ password: false, confirm: false });
   const [busy, setBusy] = useState(false);
-  // The Google e-mail the server returned when it did not match the invitation (null = no mismatch to show).
-  const [wrongGoogleEmail, setWrongGoogleEmail] = useState<string | null>(null);
+  // Why the last try did not work ("" = no problem to show).
+  const [problem, setProblem] = useState("");
 
-  /**
-   * "Continue with Google": the server compares the Google e-mail with the invited e-mail.
-   * Match: open "Complete signup". No match: show the e-mail Google returned and keep the mentor on this page.
-   */
+  /** "Continue with Google": opens Google's page. The server compares the email when the mentor comes back. */
   async function handleGoogle() {
     setBusy(true);
+    setProblem("");
     try {
-      const result = await acceptInvitationWithGoogle({ token });
-      if (result.status === "ok") {
-        router.push(completeSignupPath("mentor"));
-        return;
-      }
-      setWrongGoogleEmail(result.googleEmail);
+      const { next } = await acceptInvitationWithGoogle({ token });
+      window.location.assign(next);
     } catch {
-      // Sign-in failed or the backend is not connected: the mentor can try again or set a password.
+      setProblem("Google sign-in could not start. Try again, or set a password.");
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -62,12 +68,18 @@ export function AcceptInviteForm({ email, token }: { email: string; token?: stri
       return;
     }
     setBusy(true);
+    setProblem("");
     try {
-      await acceptInvitation({ token, password });
-      router.push(verifyEmailPath("mentor")); // next: email code, then phone code
+      const result = await acceptInvitation({ token, password });
+      if (result.status === "ok") {
+        router.push(verifyEmailPath("mentor")); // next: the emailed code
+        return;
+      }
+      setProblem(result.status === "email_taken" ? "This email already has an account. Log in instead." : "This invitation is no longer valid. Ask AmpliNxt for a new one.");
     } catch {
-      setBusy(false);
+      setProblem("Something went wrong. Please try again.");
     }
+    setBusy(false);
   }
 
   return (
@@ -127,26 +139,32 @@ export function AcceptInviteForm({ email, token }: { email: string; token?: stri
                 </div>
 
                 {/* Continue with Google: the server checks the Google e-mail equals the invited e-mail. */}
-                <GoogleButton className="mt-5" onClick={() => void handleGoogle()} disabled={busy}>
-                  Continue with Google
-                </GoogleButton>
-                {!wrongGoogleEmail && (
-                  <p className="text-body-sm text-text-caption text-center mt-2">
-                    Use the Google account for <span>{email}</span>
-                  </p>
+                {googleReady && (
+                  <>
+                    <GoogleButton className="mt-5" onClick={() => void handleGoogle()} disabled={busy}>
+                      Continue with Google
+                    </GoogleButton>
+                    <p className="text-body-sm text-text-caption text-center mt-2">
+                      Use the Google account for <span>{email}</span>
+                    </p>
+                  </>
                 )}
-                {/* Screen 6a: the Google account does not match the invitation. The e-mail shown is the one Google returned. */}
-                {wrongGoogleEmail && (
+                {/* Screen 6a: the Google account does not match the invitation; or the last try failed. */}
+                {(problem || wrongGoogleAccount) && (
                   <div role="alert" className="mt-3 bg-error-container/50 rounded-xl sm:rounded-lg p-3.5 flex items-start gap-2.5">
                     <Icon name="error" size={20} filled className="text-status-error shrink-0 mt-0.5" />
-                    <p className="text-body-sm text-status-error">{`The Google account you chose (${wrongGoogleEmail}) doesn't match this invitation. Use ${email} or set a password.`}</p>
+                    <p className="text-body-sm text-status-error">{problem || `The Google account you chose doesn't match this invitation. Use ${email} or set a password.`}</p>
                   </div>
                 )}
 
+                {googleReady ? (
                 <div className="relative my-6 flex items-center justify-center">
                   <div className="w-full h-px bg-border-subtle" />
                   <span className="absolute bg-surface md:bg-surface-card px-3 text-label-sm text-text-caption uppercase tracking-wider select-none">or set a password</span>
                 </div>
+                ) : (
+                  <div className="mt-6" />
+                )}
 
                 {/* Set-password form (PRD M-06) */}
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">

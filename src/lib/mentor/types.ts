@@ -1,12 +1,10 @@
 /**
  * Data shapes of the Mentor portal (Mentor PRD §3, M-16 to M-29).
- * Production: these come from the server API / database rows for the signed-in mentor.
+ * They are filled on the server from the signed-in mentor's own rows (`api.data.ts`).
  *
  * Reminder (PRD §3.1): AmpliNxt assigns startups to mentors and sets every
  * session's date, time and link. Mentors never see a startup's contact details.
  */
-
-import type { PortalNotification } from "@/lib/portal/types";
 
 /** A startup this mentor is, or was, assigned to. */
 export interface MentorStartup {
@@ -20,13 +18,13 @@ export interface MentorStartup {
 
 /** One-page startup profile shown to the assigned mentor (M-18). Contact details are never included. */
 export interface StartupProfile {
-  tagline: string;
   problem: string;
   solution: string;
   customers: string;
   traction: string;
   founders: Array<{ name: string; role: string }>;
-  deck: { file: string; pages: number; updatedAt: number };
+  /** Null when there is no pitch deck, or the assignment has ended (the file is then closed). */
+  deck: { file: string; size: number; updatedAt: number } | null;
 }
 
 /** new = assigned, not started · active = mentoring now · ended = closed (M-24). */
@@ -57,10 +55,12 @@ export interface MentorSession {
   topic: string;
   start: number;
   minutes: number;
-  /** Meeting link; null = AmpliNxt has not added it yet (a warning is shown). */
+  /** Meeting link. The server sends it only from 15 minutes before the start until the end; null at any other time. */
   link: string | null;
+  /** AmpliNxt has added a meeting link (even while `link` is still closed). */
+  linkAdded: boolean;
   /** True once notes were saved. */
-  notes?: boolean;
+  notes: boolean;
   /** Saved notes as limited HTML (<p>, <strong>, <em>, <ul>, <ol>, <li>, <br>). ALWAYS sanitize before showing. */
   notesHtml?: string;
   notesSavedAt?: number;
@@ -81,13 +81,6 @@ export interface SessionRequest {
   at: number;
 }
 
-/** Association with AmpliNxt (M-25). */
-export interface Association {
-  approvedAt: number;
-  termStart: number;
-  termEnd: number;
-}
-
 /** A startup in the "Find startups" directory (M-28). Summary fields only. */
 export interface DirectoryStartup {
   id: string;
@@ -97,8 +90,8 @@ export interface DirectoryStartup {
   city: string;
   stage: string;
   summary: string;
-  /** Areas the startup wants help with. */
-  help: string[];
+  /** The startup's innovation domains (as people read them). */
+  domains: string[];
   /** Fits the mentor's domains (used by the "Recommended" sort). */
   match: boolean;
   addedAt: number;
@@ -124,12 +117,8 @@ export interface MentorData {
   /** When the server prepared this data (milliseconds, UTC). Relative texts are worked out from it. */
   now: number;
   startups: MentorStartup[];
-  /** One-page profiles by startup id. */
-  profiles: Record<string, StartupProfile>;
   assignments: Assignment[];
   sessions: MentorSession[];
-  association: Association;
-  notifications: PortalNotification[];
   directory: DirectoryStartup[];
   interests: Interest[];
   /** How many startups this mentor will mentor at once (Profile setting, 1 to 10). */

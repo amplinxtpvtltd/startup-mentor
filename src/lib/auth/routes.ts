@@ -31,12 +31,15 @@ export const verifyPhonePath = (role: Role, flow: SignupFlow) =>
 export const verifyLoginPath = (role: Role) => withParams("/verify-login", role);
 export const forgotPasswordPath = (role: Role) => withParams("/forgot-password", role);
 
-// ---- Pages built in later steps (planned addresses; they do not exist yet) ----
+/** Set a password from an emailed link, or after a temporary password. */
+export const setPasswordPath = (token: string) => `/set-password?token=${encodeURIComponent(token)}`;
+
+// ---- After login or signup ----
 /** Where a person lands after a normal login or a confirmed login code. */
 export const dashboardPath = (role: Role) => (role === "mentor" ? "/mentor/dashboard" : "/startup/dashboard");
 /** First screen after signup: Startup registration wizard, Mentor onboarding wizard. */
 export const afterSignupPath = (role: Role) =>
-  role === "mentor" ? "/mentor/onboarding/step-1" : "/startup/register/step-1";
+  role === "mentor" ? "/mentor/onboarding/step-1" : "/startup/register";
 
 // ---- Legal pages (planned, shared by every portal) ----
 export const LEGAL_PATHS = {

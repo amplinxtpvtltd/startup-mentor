@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { AddToCalendar } from "@/components/mentor/AddToCalendar";
@@ -10,15 +10,14 @@ import { DAY, HOUR, MINUTE } from "@/lib/datetime";
 import { formatClock, formatDayGb, relativeDay } from "@/lib/mentor/format";
 import { sendSessionRequest, withdrawSessionRequest } from "@/lib/mentor/sessionRequests";
 import type { MentorData, MentorSession, MentorStartup, SessionRequest } from "@/lib/mentor/types";
+import { JOIN_EARLY, useSessionClock } from "@/lib/mentor/useSessionClock";
 import { mentorRoutes } from "@/lib/portal/routes";
+import { useMentorSession } from "@/lib/portal/session-context";
 import { safeHttpsUrl } from "@/lib/safeUrl";
 import { SessionMoreMenu } from "./SessionMenus";
 import { SessionRequestSheet, type RequestTarget } from "./SessionRequestSheet";
 
 type TabId = "upcoming" | "past";
-
-/** Join turns on this long before the start (PRD M-19). */
-const JOIN_EARLY = 15 * MINUTE;
 
 /** Upcoming = not ended yet and not cancelled · Past = ended or cancelled. */
 const TABS: Array<{ id: TabId; label: string; empty: [string, string, string] }> = [
@@ -35,17 +34,12 @@ const endOf = (s: MentorSession) => s.start + s.minutes * MINUTE;
  */
 export function SessionsScreen({ data, initialTab }: { data: MentorData; initialTab: TabId }) {
   const { showToast } = useToast();
-  const [now, setNow] = useState(data.now);
+  const readOnly = useMentorSession().access === "ended"; // after the association has ended nothing can be changed
+  const now = useSessionClock(data.now, data.sessions); // "Starts in N min", Join and the tabs stay right while the page is open
   const [tab, setTab] = useState<TabId>(initialTab);
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<RequestTarget | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-
-  // Refresh every 30 s so "Starts in N min", Join and the tabs stay right while the page is open.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Sessions come from the server with their notes state and any request still waiting for AmpliNxt.
   const sessions = data.sessions;
@@ -65,7 +59,7 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
       : sessions.filter((s) => s.cancelled || endOf(s) <= now).sort((a, b) => b.start - a.start);
 
   const all = listFor(tab);
-  const q = query.toLowerCase();
+  const q = query.trim().toLowerCase();
   const list = all.filter((s) => !q || (startupOf(s.startupId)?.name.toLowerCase().includes(q) ?? false) || s.topic.toLowerCase().includes(q));
   const rows = list.flatMap((session) => {
     const startup = startupOf(session.startupId);
@@ -76,7 +70,7 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
   const next = upcoming[0];
   const nextStartup = next && startupOf(next.startupId);
   const weekCount = upcoming.filter((s) => s.start < now + 7 * DAY).length;
-  const notesToAdd = sessions.filter((s) => !s.cancelled && endOf(s) <= now && s.notes === false).length;
+  const notesToAdd = readOnly ? 0 : sessions.filter((s) => !s.cancelled && endOf(s) <= now && s.notes === false).length;
   const notesText = notesToAdd ? `${notesToAdd} ${notesToAdd === 1 ? "session" : "sessions"}` : "All done";
   const tabInfo = TABS.find((t) => t.id === tab) ?? TABS[0]!;
   const searching = q !== "" && all.length > 0;
@@ -128,8 +122,8 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
   }
 
   const moreMenu = (session: MentorSession, startup: MentorStartup): ReactNode =>
-    // Hidden once the session has started: too late to change it here.
-    now >= session.start ? null : (
+    // Hidden once the session has started (too late to change it here) and after the association has ended.
+    readOnly || now >= session.start ? null : (
       <SessionMoreMenu
         name={startup.name}
         hasRequest={!!requests[session.id]}
@@ -201,12 +195,15 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
     );
   };
 
-  /** Join (live from 15 min before the start), a disabled Join with the opening time, or the "no link yet" note. */
+  /**
+   * Join (from 15 minutes before the start, when the server sends the link), a disabled Join with the opening time,
+   * or the "no link yet" note.
+   */
   const joinControl = (session: MentorSession, startup: MentorStartup, full: boolean) => {
     const link = safeHttpsUrl(session.link);
     const wrapClass = `flex flex-col ${full ? "flex-1" : "items-end"}`;
     const noteClass = `mt-1 text-body-sm text-text-caption ${full ? "text-center" : ""}`;
-    if (!link) {
+    if (!session.linkAdded) {
       return (
         <div className={wrapClass}>
           <span className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-warning-container text-status-warning text-label-md whitespace-nowrap">
@@ -217,7 +214,8 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
         </div>
       );
     }
-    if (now >= session.start - JOIN_EARLY) {
+    const live = now >= session.start - JOIN_EARLY;
+    if (live && link) {
       return (
         <div className={wrapClass}>
           <a href={link} target="_blank" rel="noopener noreferrer" aria-label={`Join session with ${startup.name} (opens in a new tab)`} className="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-lg bg-primary-container text-on-primary text-label-md shadow-sm hover:bg-primary-hover whitespace-nowrap">
@@ -233,13 +231,13 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
           <Icon name="videocam_off" size={18} />
           <span>Join</span>
         </button>
-        <span className={`${noteClass} whitespace-nowrap`}>{`Opens ${relativeDay(session.start, now) === "Today" ? `at ${formatClock(session.start - JOIN_EARLY)}` : "15 min before start"}`}</span>
+        <span className={`${noteClass} whitespace-nowrap`}>{live ? "Opening…" : `Opens ${relativeDay(session.start, now) === "Today" ? `at ${formatClock(session.start - JOIN_EARLY)}` : "15 min before start"}`}</span>
       </div>
     );
   };
 
   const calendar = (session: MentorSession, startup: MentorStartup, label: boolean) => (
-    <AddToCalendar label={label} session={{ title: `Mentoring: ${startup.name} - ${session.topic}`, start: session.start, end: endOf(session), link: session.link, name: startup.name }} />
+    <AddToCalendar label={label} session={{ title: `Mentoring: ${startup.name} - ${session.topic}`, start: session.start, end: endOf(session), name: startup.name }} />
   );
 
   /** "Cancelled", "Notes added" or "Notes needed". */
@@ -248,12 +246,14 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
       <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-container-low text-text-caption text-label-sm whitespace-nowrap">Cancelled</span>
     ) : session.notes ? (
       <span className="inline-flex px-2.5 py-0.5 rounded-full bg-success-container text-status-success text-label-sm whitespace-nowrap">Notes added</span>
+    ) : readOnly ? (
+      <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-container-low text-text-caption text-label-sm whitespace-nowrap">No notes</span>
     ) : (
       <span className="inline-flex px-2.5 py-0.5 rounded-full bg-warning-container text-status-warning text-label-sm whitespace-nowrap">Notes needed</span>
     );
 
   const pastAction = (session: MentorSession, startup: MentorStartup, full: boolean) => {
-    if (session.cancelled) return null;
+    if (session.cancelled || (readOnly && !session.notes)) return null;
     const add = session.notes === false;
     return (
       <Link
@@ -301,12 +301,12 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
           </span>
         </div>
         <div className="mt-4">
-          {!link ? (
+          {!next.linkAdded ? (
             <p className="text-body-sm text-white/90 flex items-start gap-1.5">
               <Icon name="link_off" size={18} className="shrink-0" />
               <span>Link not added yet. AmpliNxt will add it before the session.</span>
             </p>
-          ) : live ? (
+          ) : live && link ? (
             <a href={link} target="_blank" rel="noopener noreferrer" aria-label={`Join session with ${nextStartup.name} (opens in a new tab)`} className={`${buttonClass} bg-white text-primary font-bold shadow-sm hover:bg-surface`}>
               <Icon name="videocam" size={18} filled />
               <span>Join session</span>
@@ -314,7 +314,7 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
           ) : (
             <button type="button" disabled className={`${buttonClass} bg-white/10 text-white/70 cursor-not-allowed`}>
               <Icon name="videocam_off" size={18} />
-              <span>Join opens 15 min before</span>
+              <span>{live ? "Opening…" : "Join opens 15 min before"}</span>
             </button>
           )}
         </div>
@@ -392,7 +392,7 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
             autoComplete="off"
             placeholder="Search by startup or topic"
             value={query}
-            onChange={(e) => setQuery(e.target.value.trim().slice(0, 80))}
+            onChange={(e) => setQuery(e.target.value)}
             className="w-full h-11 pl-10 pr-4 rounded-lg bg-surface-card shadow-sm border border-border-subtle text-body-md text-on-surface placeholder:text-text-caption focus:outline-hidden focus:ring-2 focus:ring-primary-container/30 focus:border-primary-container"
           />
         </div>
@@ -477,7 +477,7 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
             <MentorEmpty
               art={!searching && tab === "upcoming" ? "sessions" : undefined}
               icon={searching ? "search_off" : tabInfo.empty[0]}
-              title={searching ? `No sessions match "${query}"` : tabInfo.empty[1]}
+              title={searching ? `No sessions match "${query.trim()}"` : tabInfo.empty[1]}
               text={searching ? "Check the spelling or clear the search." : tabInfo.empty[2]}
             >
               {searching && (
@@ -490,7 +490,7 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
 
           <p className="mt-4 px-4 py-3 rounded-lg bg-surface-container-low text-body-sm text-on-surface-variant flex items-start gap-2">
             <Icon name="info" size={18} className="text-secondary shrink-0" />
-            <span>AmpliNxt sets the time and meeting link for every session. Join opens 15 minutes before the start. Need a change? Use the ⋮ menu to send a request to AmpliNxt.</span>
+            <span>AmpliNxt sets the time and meeting link for every session. Join opens 15 minutes before the start.{!readOnly && " Need a change? Use the ⋮ menu to send a request to AmpliNxt."}</span>
           </p>
         </div>
 
@@ -503,9 +503,6 @@ export function SessionsScreen({ data, initialTab }: { data: MentorData; initial
               <p>
                 <span className="font-semibold text-text-heading">Conflict of interest?</span> Tell AmpliNxt about any ties to a startup&apos;s customers or competitors before the session.
               </p>
-              <Link href="/terms" className="inline-block mt-1 text-primary-container font-semibold hover:underline">
-                Mentor terms →
-              </Link>
             </div>
           </div>
         </aside>

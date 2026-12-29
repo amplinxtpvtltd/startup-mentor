@@ -15,6 +15,7 @@
  *
  * Every query runs as the signed-in person, so RLS returns only their own rows.
  */
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { dashboardPath, loginPath } from "@/lib/auth/routes";
 import { isRole, type Role } from "@/lib/auth/role";
@@ -32,7 +33,8 @@ const NOTIFICATION_LIMIT = 50;
 const DEFAULT_TONE = "text-primary-container bg-surface-container-low";
 const DEFAULT_ICON = "notifications";
 
-export async function getPortalSession(role: Role): Promise<PortalSession> {
+/** `cache`: the layout and the page of one request share a single load. */
+export const getPortalSession = cache(async (role: Role): Promise<PortalSession> => {
   const supabase = await createClient();
 
   // 1. Who is signed in?
@@ -64,7 +66,7 @@ export async function getPortalSession(role: Role): Promise<PortalSession> {
     if (error) throw error;
 
     // No startup row yet, or the application is not submitted: finish the wizard first.
-    if (!startup || startup.access_state === "REGISTERING") redirect(startupRoutes.registerStep(1));
+    if (!startup || startup.access_state === "REGISTERING") redirect(startupRoutes.register);
 
     // Line under the name: the account holder's role in the team ("Founder & CEO"), else "Founder".
     const { data: holder } = await supabase
@@ -91,10 +93,8 @@ export async function getPortalSession(role: Role): Promise<PortalSession> {
   if (error) throw error;
 
   // Not active yet: the joining screens decide what to show (Mentor PRD section 2.3).
-  if (!mentor || mentor.status === "onboarding" || mentor.status === "changes_requested") {
-    redirect(mentorRoutes.onboardingStep(1));
-  }
-  if (mentor.status === "pending_approval" || mentor.status === "not_approved") redirect(mentorRoutes.approvalStatus);
+  if (!mentor || mentor.status === "onboarding") redirect(mentorRoutes.onboarding);
+  if (["pending_approval", "changes_requested", "not_approved"].includes(mentor.status)) redirect(mentorRoutes.approvalStatus);
   // Blocked by AmpliNxt: no portal access.
   if (mentor.status === "blocked") redirect(loginPath("mentor"));
 
@@ -105,6 +105,12 @@ export async function getPortalSession(role: Role): Promise<PortalSession> {
     access: mentor.status === "association_ended" ? "ended" : "active",
     notifications,
   };
+});
+
+/** For pages open only in some access states (e.g. Boot Camp): everyone else goes to the dashboard. */
+export async function requireStartupAccess(allowed: StartupAccess[]): Promise<void> {
+  const session = await getPortalSession("startup");
+  if (session.role !== "startup" || !allowed.includes(session.access)) redirect(dashboardPath("startup"));
 }
 
 /** Reads the person's newest notifications (RLS: only their own) in the shape the bell uses. */
@@ -150,19 +156,19 @@ function buildUser(fullName: string, email: string, subtitle: string, startupNam
 }
 
 /**
- * Maps the database access state to the states the portal screens know.
- * NOT_SELECTED and WAITLISTED have no portal state of their own yet (the screens were built
- * for the five below). OPEN QUESTION: until that is designed they see the portal as SHORTLISTED.
+ * Checks the database access state. An unknown value gets the state that opens the least.
  */
 function toStartupAccess(state: string): StartupAccess {
   switch (state) {
     case "SUBMITTED":
     case "UNDER_REVIEW":
     case "SHORTLISTED":
+    case "WAITLISTED":
+    case "NOT_SELECTED":
     case "SELECTED":
     case "ONBOARDED":
       return state;
     default:
-      return "SHORTLISTED";
+      return "UNDER_REVIEW";
   }
 }

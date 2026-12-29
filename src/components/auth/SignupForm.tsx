@@ -82,12 +82,18 @@ export function SignupForm({
   role,
   roleHrefs,
   googleError,
+  googleReady,
+  phoneStep,
 }: {
   role: Role;
   /** Ready-made signup address for each role, used by the switch. */
   roleHrefs: Record<Role, string>;
   /** Set when Google sign-in came back with a problem (read from the address). */
   googleError?: "failed" | "registered";
+  /** Google login is switched on in Supabase; otherwise its button is left out. */
+  googleReady: boolean;
+  /** Phone codes are switched on; otherwise the step marker leaves that step out. */
+  phoneStep: boolean;
 }) {
   const router = useRouter();
   const copy = COPY[role];
@@ -165,7 +171,7 @@ export function SignupForm({
     setGoogleFailed(false);
     try {
       const { next } = await continueWithGoogle({ role, intent: "signup" });
-      router.push(next);
+      window.location.assign(next); // leaves our site: Google's own page
     } catch {
       setGoogleFailed(true);
       setBusy(false);
@@ -179,7 +185,7 @@ export function SignupForm({
   return (
     <>
       <RoleSwitch role={role} hrefs={roleHrefs} />
-      <StepIndicator flow="email" current={1} label="Signup progress" />
+      <StepIndicator flow={phoneStep ? "email" : "emailNoPhone"} current={1} label="Signup progress" />
       <ScreenTitle title={copy.title}>{copy.subtitle}</ScreenTitle>
 
       {/* Summary of problems, shown after a failed submit. */}
@@ -202,12 +208,15 @@ export function SignupForm({
         </Alert>
       )}
 
-      <GoogleButton onClick={handleGoogle} disabled={busy}>
-        Sign up with Google
-      </GoogleButton>
-      <p className="text-body-sm text-text-caption text-center mt-2 px-2">{copy.googleNote}</p>
-
-      <Divider>or sign up with email</Divider>
+      {googleReady && (
+        <>
+          <GoogleButton onClick={handleGoogle} disabled={busy}>
+            Sign up with Google
+          </GoogleButton>
+          <p className="text-body-sm text-text-caption text-center mt-2 px-2">{copy.googleNote}</p>
+          <Divider>or sign up with email</Divider>
+        </>
+      )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <TextField

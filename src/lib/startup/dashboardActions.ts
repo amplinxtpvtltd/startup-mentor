@@ -4,10 +4,19 @@
  * They are kept apart from `dashboard.ts` because that file reads the login cookies on the
  * server; importing it from a browser component makes the build fail.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
+import { confirmAttendance } from "./application";
 
-/** Records that the startup will attend the Primary Round. */
-// Not connected yet: call the `confirm_round_attendance` database function with the round's id.
+/** Records that the startup will attend its scheduled Primary Round. */
 export async function confirmPrimaryRoundAttendance(): Promise<void> {
-  return notConnected("confirmPrimaryRoundAttendance");
+  const { data, error } = await createClient()
+    .from("my_selection_rounds")
+    .select("id")
+    .eq("round", "primary")
+    .eq("status", "scheduled")
+    .order("starts_at", { ascending: false })
+    .limit(1)
+    .single();
+  if (error) throw error;
+  await confirmAttendance(data.id);
 }

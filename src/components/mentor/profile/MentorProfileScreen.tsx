@@ -20,8 +20,11 @@ const TABS: Array<{ id: TabId; label: string }> = [
  * `data` comes from the server (getMentorProfile); edits update the local copy after a successful save.
  */
 export function MentorProfileScreen({ data, initialTab }: { data: ProfileData; initialTab: TabId }) {
-  const { user } = useMentorSession();
-  const [tab, setTab] = useState<TabId>(initialTab);
+  const { user, access } = useMentorSession();
+  // After the association has ended the profile can only be read (the database refuses changes too).
+  const readOnly = access === "ended";
+  const tabs = readOnly ? TABS.filter((t) => t.id !== "edit") : TABS;
+  const [tab, setTab] = useState<TabId>(readOnly && initialTab === "edit" ? "view" : initialTab);
   const [profile, setProfile] = useState<MentorProfile>(data.profile);
   const [pending, setPending] = useState<PendingChanges>(data.pending);
   const formRef = useRef<HTMLFormElement>(null);
@@ -41,8 +44,8 @@ export function MentorProfileScreen({ data, initialTab }: { data: ProfileData; i
   /** Arrow keys move between tabs (WAI-ARIA tabs pattern). */
   function tabKeys(event: React.KeyboardEvent, id: TabId) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    const index = TABS.findIndex((t) => t.id === id) + (event.key === "ArrowRight" ? 1 : -1);
-    showTab(TABS[(index + TABS.length) % TABS.length]!.id, true);
+    const index = tabs.findIndex((t) => t.id === id) + (event.key === "ArrowRight" ? 1 : -1);
+    showTab(tabs[(index + tabs.length) % tabs.length]!.id, true);
   }
 
   /** "Edit profile": opens the Edit tab at the top with the name box ready. */
@@ -61,7 +64,7 @@ export function MentorProfileScreen({ data, initialTab }: { data: ProfileData; i
           <p className="text-body-md text-text-caption mt-1">What startups see about you, and how you sign in.</p>
         </div>
         <div role="tablist" aria-label="Profile" className="no-scrollbar flex items-center gap-1 p-1 rounded-xl bg-surface-container-low overflow-x-auto self-start max-w-full">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               ref={(element) => {
@@ -83,13 +86,14 @@ export function MentorProfileScreen({ data, initialTab }: { data: ProfileData; i
         </div>
       </div>
 
-      {tab === "view" && <ProfileView profile={profile} onEdit={goEdit} />}
+      {tab === "view" && <ProfileView profile={profile} onEdit={readOnly ? undefined : goEdit} />}
       {tab === "edit" && (
         <ProfileEditForm
           profile={profile}
           pending={pending}
           email={data.contact.email}
           phone={data.contact.phone}
+          phoneVerified={data.contact.phoneVerified}
           now={data.now}
           onSaved={(nextProfile, nextPending) => {
             setProfile(nextProfile);

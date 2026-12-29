@@ -5,16 +5,15 @@
  *   1 Basic details   2 Founders & team   3 Category   4 Business profile
  *   5 Documents       6 Contact & consent  7 Review & submit
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getRegistrationDrafts: read the `startups` row (registration data of the 7 steps) of the signed-in founder.
- *  - saveRegistrationDraft: save one step's draft (upsert). The server validates it again (required fields,
- *    lengths, https links, file type and size) and only a founder in state REGISTERING may save.
- *  - submitApplication: server function. Checks every step is complete, sets status SUBMITTED, creates the
- *    reference ID, sends the receipt email, and audits it. Nobody can edit the answers directly afterwards.
- *  - getSubmissionReceipt: the submitted `startups` row: reference ID, submit time, startup name and the receipt e-mail.
- *  - Files (logo, pitch deck, company documents) go to private storage; only names and sizes are kept in a draft.
+ * Where the data goes:
+ *  - This file: types, blank drafts and the calls the buttons make. Safe for the browser.
+ *  - `registration.data.ts`: loads the saved answers for the pages (server only).
+ *  - `submit.ts`: sends the application (server action, because it also emails the receipt).
+ * The database functions check the role, the state REGISTERING, sizes and required answers again.
+ * Files go straight to private storage: documents to `startup-docs`, logo and photos to `photos`.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
+import { fileMime, uploadPrivateFile } from "@/lib/supabase/upload";
 
 /** The names of the 7 steps, in order. */
 export const WIZARD_STEPS = ["Basic details", "Founders & team", "Category", "Business profile", "Documents", "Contact & consent", "Review & submit"] as const;
@@ -28,6 +27,10 @@ export interface Step1Draft {
   hqState: string;
   website: string;
   linkedin: string;
+  /** The logo in private storage, with its name and size for the screen. Empty = no logo. */
+  logoPath: string;
+  logoName: string;
+  logoSize: number;
 }
 
 /** One founder in step 2. Founder 1 is the signed-up account holder (email and mobile verified at signup). */
@@ -38,9 +41,11 @@ export interface FounderDraft {
   /** Ten digits shown as "98765 43210". +91 (India) is fixed. */
   phone: string;
   linkedin: string;
+  /** The photo in private storage. Empty = no photo. */
+  photoPath: string;
 }
 
-/** Step 2: founders and team. Photos are not part of the draft (they go to private storage). */
+/** Step 2: founders and team. */
 export interface Step2Draft {
   founders: FounderDraft[];
   teamSize: string;
@@ -77,8 +82,15 @@ export const BUSINESS_TEXT_FIELDS = [
 ] as const;
 export const MAX_COMPETITORS = 10;
 
-/** Step 5: the documents. Only names and sizes are kept in the draft (the real files go to private storage). */
-export type Step5Draft = Partial<Record<"pitch" | "coi" | "pan" | "gst" | "dpiit", { name: string; size: number }>>;
+/** An uploaded document: its name and size, its place in private storage, and a link that opens it for a short time. */
+export interface UploadedDoc {
+  name: string;
+  size: number;
+  path: string;
+  url?: string;
+}
+/** Step 5: the documents uploaded so far (from `startup_documents`, not from a draft). */
+export type Step5Draft = Partial<Record<"pitch" | "coi" | "pan" | "gst" | "dpiit", UploadedDoc>>;
 
 /** The five documents of step 5 (PRD S-07 step 5). */
 export const REGISTRATION_DOCS = [
@@ -114,29 +126,50 @@ export interface VerifiedAccount {
  * Blank drafts: what each step starts from when the server has no saved draft yet.
  * Every field is empty, so a new founder types everything themselves.
  */
-export const EMPTY_STEP1: Step1Draft = { startupName: "", foundedYear: "", hqCity: "", hqState: "", website: "", linkedin: "" };
-export const EMPTY_FOUNDER: FounderDraft = { name: "", role: "", email: "", phone: "", linkedin: "" };
+export const EMPTY_STEP1: Step1Draft = { startupName: "", foundedYear: "", hqCity: "", hqState: "", website: "", linkedin: "", logoPath: "", logoName: "", logoSize: 0 };
+export const EMPTY_FOUNDER: FounderDraft = { name: "", role: "", email: "", phone: "", linkedin: "", photoPath: "" };
 export const EMPTY_STEP2: Step2Draft = { founders: [EMPTY_FOUNDER], teamSize: "", members: [] };
 export const EMPTY_STEP3: Step3Draft = { category: "", domains: [], stage: "", funding: "" };
 export const EMPTY_STEP4: Step4Draft = { problem: "", solution: "", customer: "", model: "", traction: "", valuation: "", competitors: [] };
-export const EMPTY_STEP5: Step5Draft = {};
 export const EMPTY_STEP6: Step6Draft = { contactPerson: "", consentShare: false, consentInvestors: false, consentComms: false, consentNewsletter: false };
 
 export const MAX_FOUNDERS = 6;
 export const MAX_MEMBERS = 10;
 
-/** Reads the verified email and mobile of the signed-in founder. PRODUCTION: from the server session, never from the page. */
-// Not connected yet: replace with the Supabase call described above.
-export async function getVerifiedAccount(): Promise<VerifiedAccount> {
-  return notConnected("getVerifiedAccount");
+/** A LinkedIn address the database accepts: https, on linkedin.com, with a page after it. */
+export const isLinkedInUrl = (value: string) => /^https:\/\/([a-z0-9-]+\.)?linkedin\.com\/\S+$/.test(value.trim());
+
+/** Saves one step's draft. `step` is 1 to 6; the founder must still be registering (checked by the database). */
+export async function saveRegistrationDraft(step: number, data: unknown): Promise<void> {
+  const { error } = await createClient().rpc("save_registration_draft", { p_step: step, p_data: data });
+  if (error) throw error;
 }
 
-/** Saves one step's draft. `step` is 1 to 7. */
-// Not connected yet: replace with the Supabase call described above.
-export async function saveRegistrationDraft(step: number, data: unknown): Promise<void> {
-  void step;
-  void data;
-  return notConnected("saveRegistrationDraft");
+/** Uploads a logo or a founder photo (PNG / JPG, 2 MB) and returns its place in private storage. The draft keeps the place. */
+export async function uploadWizardPhoto(file: File): Promise<string> {
+  return uploadPrivateFile(createClient(), "photos", file);
+}
+
+/** Uploads one document of step 5 and records it. A replaced file is deleted from storage. */
+export async function uploadRegistrationDoc(doc: RegistrationDoc["id"], file: File, replacedPath?: string): Promise<UploadedDoc> {
+  const supabase = createClient();
+  await saveRegistrationDraft(5, {}); // makes sure the startup row exists (someone may open step 5 first)
+  const path = await uploadPrivateFile(supabase, "startup-docs", file);
+  const { error } = await supabase.rpc("record_startup_document", { p_doc_type: doc, p_path: path, p_name: file.name.slice(-120), p_size: file.size, p_mime: fileMime(file) });
+  if (error) {
+    await supabase.storage.from("startup-docs").remove([path]); // not recorded: do not leave the file behind
+    throw error;
+  }
+  if (replacedPath) await supabase.storage.from("startup-docs").remove([replacedPath]);
+  return { name: file.name, size: file.size, path };
+}
+
+/** "Remove" on a document: first the record, then the file. */
+export async function removeRegistrationDoc(doc: RegistrationDoc["id"], path: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("remove_startup_document", { p_doc_type: doc });
+  if (error) throw error;
+  await supabase.storage.from("startup-docs").remove([path]);
 }
 
 /** All six saved steps together (what the review screen shows and what Submit sends). */
@@ -149,29 +182,6 @@ export interface RegistrationDrafts {
   step6: Step6Draft;
 }
 
-/** Blank drafts for all six steps: the review screen shows these (every mandatory item missing) until the server sends the saved ones. */
-export const EMPTY_DRAFTS: RegistrationDrafts = { step1: EMPTY_STEP1, step2: EMPTY_STEP2, step3: EMPTY_STEP3, step4: EMPTY_STEP4, step5: EMPTY_STEP5, step6: EMPTY_STEP6 };
-
-/**
- * Reads the drafts the founder saved so far, so the wizard can resume (also from another device).
- * Returns null when nothing was saved yet. Steps not reached yet are left blank by the screens.
- */
-// Not connected yet: replace with the Supabase call described above.
-export async function getRegistrationDrafts(): Promise<RegistrationDrafts | null> {
-  return notConnected("getRegistrationDrafts");
-}
-
-/**
- * Submits the application (PRD S-07 -> S-08).
- * PRODUCTION: POST to the server, which re-checks every mandatory field, stores the application,
- * issues the reference ID, e-mails the receipt, and returns { submittedAt }. Never trust this screen's own check.
- */
-// Not connected yet: replace with the Supabase call described above.
-export async function submitRegistration(drafts: RegistrationDrafts): Promise<void> {
-  void drafts;
-  return notConnected("submitRegistration");
-}
-
 /** What the "Application submitted" screen shows. All of it comes from the server's record of the submission. */
 export interface SubmissionReceipt {
   /** Where the receipt e-mail was sent. */
@@ -181,12 +191,6 @@ export interface SubmissionReceipt {
   refId: string;
   /** When the application was submitted (milliseconds, UTC). */
   submittedAt: number;
-}
-
-/** Reads the receipt of the signed-in founder's submitted application. */
-// Not connected yet: replace with the Supabase call described above.
-export async function getSubmissionReceipt(): Promise<SubmissionReceipt> {
-  return notConnected("getSubmissionReceipt");
 }
 
 /** Founded-year choices: this year down to 2000, then "Before 2000". */

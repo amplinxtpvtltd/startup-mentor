@@ -4,16 +4,10 @@
  * Most changes go live when saved. Changes to the organisation and to the engagement model (with its fee
  * or equity note) first need AmpliNxt's approval; until then startups see the current values.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getMentorProfile: GET /mentor/profile (live values, verified email and phone, sign-in method, waiting approvals).
- *  - saveMentorProfile: PATCH /mentor/profile with the instant fields, and POST an approval request for each
- *    key change. The server re-checks every rule here, logs who changed what and when, and never accepts a
- *    LinkedIn link that is not https://…linkedin.com.
- *  - cancelPendingChange: DELETE the approval request.
- *  - changePassword: POST the current and new password. The server checks the current one, rate-limits attempts
- *    and logs the change. Google accounts have no password here.
+ * Safe for the browser. The page data is loaded on the server in `profile.data.ts`; the password is changed by the
+ * server action in `security.actions.ts`. The database repeats every rule of this file.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
 
 export { STATES } from "@/lib/startup/options";
 export { DOMAINS, STAGES } from "@/lib/startup/options";
@@ -62,10 +56,11 @@ export interface MentorProfile {
   stages: string[];
   model: string;
   note: string;
-  hours: number;
+  /** Null until the mentor fills in Engagement for the first time. */
+  hours: number | null;
   startups: number;
   days: string[];
-  /** "17:00" (IST) */
+  /** "17:00" (IST), or "" when not set yet. */
   from: string;
   to: string;
 }
@@ -76,10 +71,12 @@ export interface PendingChanges {
   model?: { from: string; to: string; fromNote: string; toNote: string; at: number };
 }
 
-/** The verified contact details (shown read-only; never shown to startups). */
+/** The contact details (shown read-only; never shown to startups). */
 export interface MentorContact {
   email: string;
   phone: string;
+  /** True only when the number was really checked with a code. */
+  phoneVerified: boolean;
   /**
    * How the mentor signs in. The server reads it from the auth account (a Google identity means "google").
    * A Google account has no AECO password, so "Login & security" hides the change-password form.
@@ -101,34 +98,42 @@ export interface ProfileDraft extends Omit<MentorProfile, "hours" | "startups" |
   startups: number | null;
 }
 
-export type SaveOutcome = { saved: boolean; asked: string[]; storageBlocked: boolean };
+/** What a save did: the profile now live, the changes waiting, and the ones just sent for approval. */
+export type SaveResult = { status: "saved"; profile: MentorProfile; pending: PendingChanges; asked: Array<keyof PendingChanges> } | { status: "capacity_below_current" };
 
-// Not connected yet: replace with the Supabase call described above.
-export async function getMentorProfile(): Promise<ProfileData> {
-  return notConnected("getMentorProfile");
+/** The names of the approval fields as people read them. */
+export const PENDING_NAMES: Record<keyof PendingChanges, string> = { organisation: "organisation", model: "engagement model" };
+
+/** Saves the profile. Most fields go live at once; the organisation and the engagement model are sent to AmpliNxt. */
+export async function saveMentorProfile(draft: ProfileDraft, current: MentorProfile, pending: PendingChanges): Promise<SaveResult> {
+  // The database stores LinkedIn addresses with a small-letter host name.
+  const linkedin = draft.linkedin ? new URL(draft.linkedin).href : "";
+  const { data, error } = await createClient().rpc("save_mentor_profile", { p_profile: { ...draft, linkedin } });
+  if (error?.message === "capacity_below_current") return { status: "capacity_below_current" };
+  if (error) throw error;
+  const asked = (data ?? []) as Array<keyof PendingChanges>;
+
+  // Same rule as the database: a request stays while its value differs from the live one.
+  const at = Date.now();
+  const next: PendingChanges = {};
+  if (draft.organisation !== current.organisation) {
+    next.organisation = asked.includes("organisation") || !pending.organisation ? { from: current.organisation, to: draft.organisation, at } : pending.organisation;
+  }
+  if (draft.model !== current.model || draft.note !== current.note) {
+    next.model = asked.includes("model") || !pending.model ? { from: current.model, to: draft.model, fromNote: current.note, toNote: draft.note, at } : pending.model;
+  }
+  const { organisation: _organisation, model: _model, note: _note, ...live } = draft;
+  void [_organisation, _model, _note]; // these three only change after AmpliNxt approves
+  return { status: "saved", asked, pending: next, profile: { ...current, ...live, linkedin, startups: draft.startups ?? current.startups } };
 }
 
-// Not connected yet: replace with the Supabase call described above.
-export async function saveMentorProfile(draft: ProfileDraft, current: MentorProfile, pending: PendingChanges): Promise<{ profile: MentorProfile; pending: PendingChanges; outcome: SaveOutcome }> {
-  void draft;
-  void current;
-  void pending;
-  return notConnected("saveMentorProfile");
-}
-
-// Not connected yet: replace with the Supabase call described above.
+/** Takes back a change that is waiting for AmpliNxt. */
 export async function cancelPendingChange(key: keyof PendingChanges, pending: PendingChanges): Promise<PendingChanges> {
-  void key;
-  void pending;
-  return notConnected("cancelPendingChange");
-}
-
-/** Returns an error text, or null when the password was changed. */
-// Not connected yet: replace with the Supabase call described above.
-export async function changePassword(current: string, next: string): Promise<string | null> {
-  void current;
-  void next;
-  return notConnected("changePassword");
+  const { error } = await createClient().rpc("cancel_mentor_profile_change", { p_key: key });
+  if (error) throw error;
+  const next = { ...pending };
+  delete next[key];
+  return next;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,7 +160,7 @@ export function isLinkedIn(value: string): boolean {
 export function validateProfile(d: ProfileDraft, hasOtherDomains: boolean): Partial<Record<FieldKey, string>> {
   const errors: Partial<Record<FieldKey, string>> = {};
   if (d.fullName.length < 2) errors.name = "Enter your full name.";
-  if (!d.city) errors.city = "Enter your city.";
+  if (d.city.length < 2) errors.city = "Enter your city.";
   if (!d.state) errors.state = "Select your state.";
   if (d.linkedin) {
     if (!/^https:\/\//i.test(d.linkedin)) errors.linkedin = "Enter a link that starts with https://";

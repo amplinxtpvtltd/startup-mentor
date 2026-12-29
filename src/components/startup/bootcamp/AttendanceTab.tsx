@@ -5,7 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { formatDate } from "@/lib/datetime";
 import { getSessionSlidesUrl, type PastSession, type UpcomingSession } from "@/lib/startup/bootcamp";
-import { safeHttpsUrl } from "@/lib/safeUrl";
+import { safeStorageUrl } from "@/lib/safeUrl";
 import { downloadSessionIcs } from "./calendarInvite";
 import { initials, timeRange } from "./format";
 
@@ -35,10 +35,10 @@ function Pill({ status }: { status: AttendanceStatus }) {
 /** Small buttons at the end of a row: Attended -> Slides, Upcoming -> Add to calendar, Missed -> nothing. */
 function Resources({ row }: { row: Row }) {
   const { showToast } = useToast();
-  /** Asks the server for a short-lived slides link and opens it (only https links are opened). */
+  /** Asks the server for a short-lived slides link and opens it (only safe links are opened). */
   async function openSlides() {
     try {
-      const url = safeHttpsUrl(await getSessionSlidesUrl(row.session.id));
+      const url = safeStorageUrl(await getSessionSlidesUrl(row.session.id));
       if (!url) throw new Error("No safe slides link");
       window.open(url, "_blank", "noopener,noreferrer");
     } catch {
@@ -48,7 +48,7 @@ function Resources({ row }: { row: Row }) {
   const small = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-label-md transition-colors";
   return (
     <div className="flex flex-wrap items-center gap-2 md:justify-end">
-      {row.status === "attended" && (
+      {row.status === "attended" && "hasSlides" in row.session && row.session.hasSlides && (
         <button
           type="button"
           onClick={() => void openSlides()}

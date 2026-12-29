@@ -6,9 +6,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { ToastProvider } from "@/components/ui/Toast";
-import { loginPath } from "@/lib/auth/routes";
 import { mentorRoutes, startupRoutes } from "@/lib/portal/routes";
 import { usePortalSession } from "@/lib/portal/session-context";
+import { LogoutButton } from "./LogoutButton";
 import { isNavActive, mentorNav, mentorTabs, mentorTitleFor, startupNav, type NavItem } from "./nav-config";
 import { usePageTitle } from "./page-title";
 import { NotificationsPanel } from "./NotificationsPanel";
@@ -213,11 +213,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
                         <Icon name="account_circle" className="text-outline" />
                         Profile
                       </Link>
-                      {/* PRODUCTION: Log out must end the session on the server (clear the cookie) before going to Login. */}
-                      <Link role="menuitem" href={loginPath("startup")} className="flex items-center gap-2.5 px-4 py-2 text-body-md text-status-error hover:bg-surface-container-low">
+                      <LogoutButton role="startup" menuItem className="w-full text-left flex items-center gap-2.5 px-4 py-2 text-body-md text-status-error hover:bg-surface-container-low">
                         <Icon name="logout" />
                         Log out
-                      </Link>
+                      </LogoutButton>
                     </div>
                   )}
                 </div>
@@ -277,10 +276,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     <Icon name="help" />
                     <span>Help &amp; support</span>
                   </button>
-                  <Link href={loginPath("mentor")} className="px-3 py-2.5 text-label-md flex items-center gap-3 rounded-lg text-status-error hover:bg-surface-container-low">
+                  <LogoutButton role="mentor" className="w-full text-left px-3 py-2.5 text-label-md flex items-center gap-3 rounded-lg text-status-error hover:bg-surface-container-low">
                     <Icon name="logout" />
                     <span>Log out</span>
-                  </Link>
+                  </LogoutButton>
                 </nav>
               </>
             ) : (

@@ -9,6 +9,7 @@
 
 export const startupRoutes = {
   // Before the application is submitted (registration wizard, PRD S-07 / S-08)
+  register: "/startup/register", // opens the first unfinished step
   registerStep: (step: number) => `/startup/register/step-${step}`,
   registerSuccess: "/startup/register/success",
   // Logged-in portal (PRD S-09 to S-18)
@@ -26,6 +27,7 @@ export const startupRoutes = {
 
 export const mentorRoutes = {
   // Joining (PRD M-06 to M-15)
+  onboarding: "/mentor/onboarding", // opens the first unfinished step
   onboardingStep: (step: number) => `/mentor/onboarding/step-${step}`,
   approvalStatus: "/mentor/onboarding/approval-status",
   // Logged-in portal (PRD M-16 to M-29)

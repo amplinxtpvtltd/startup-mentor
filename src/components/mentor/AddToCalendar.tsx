@@ -2,45 +2,43 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { safeHttpsUrl } from "@/lib/safeUrl";
 
 /** "20261208T113000Z": the time format Google Calendar uses (UTC). */
 const googleStamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+/** The meeting link is never put in the calendar: it opens in the portal 15 minutes before the start. */
+const JOIN_NOTE = "Join from the Sessions page of your AECO Collective mentor portal. The button opens 15 minutes before the start.";
 
 export interface CalendarSession {
   /** Event title, e.g. "Mentoring: BuildTech Robotics - Product-market fit". */
   title: string;
   start: number;
   end: number;
-  /** Meeting link from AmpliNxt. Only an https link is passed on. */
-  link: string | null;
   /** Startup name, for the button's screen-reader label. */
   name: string;
 }
 
 /** Google Calendar "new event" page with the session filled in. URLSearchParams encodes every value. */
-function googleUrl(session: CalendarSession, link: string | null): string {
+function googleUrl(session: CalendarSession): string {
   const query = new URLSearchParams({
     action: "TEMPLATE",
     text: session.title,
     dates: `${googleStamp(session.start)}/${googleStamp(session.end)}`,
-    details: link ? `Join: ${link}` : "AmpliNxt will add the meeting link before the session.",
+    details: JOIN_NOTE,
   });
-  if (link) query.set("location", link);
   return `https://calendar.google.com/calendar/render?${query.toString()}`;
 }
 
 /** Outlook (work or school account) "new event" page with the session filled in. */
-function outlookUrl(session: CalendarSession, link: string | null): string {
+function outlookUrl(session: CalendarSession): string {
   const query = new URLSearchParams({
     path: "/calendar/action/compose",
     rru: "addevent",
     subject: session.title,
     startdt: new Date(session.start).toISOString(),
     enddt: new Date(session.end).toISOString(),
-    body: link ? `Join: ${link}` : "AmpliNxt will add the meeting link before the session.",
+    body: JOIN_NOTE,
   });
-  if (link) query.set("location", link);
   return `https://outlook.office.com/calendar/0/deeplink/compose?${query.toString()}`;
 }
 
@@ -48,7 +46,7 @@ function outlookUrl(session: CalendarSession, link: string | null): string {
  * "Add to calendar" button with a small menu: Google Calendar and Outlook (Mentor PRD M-16 / M-19).
  * Each item opens that calendar in a new tab with the session filled in; the mentor only clicks Save there.
  *
- * Privacy: the title, time and meeting link reach Google / Microsoft only when the mentor clicks an item.
+ * Privacy: the title and time reach Google / Microsoft only when the mentor clicks an item.
  * The menu closes on an outside click, on Esc, and after picking an item.
  *
  * `label` shows the words next to the icon (otherwise icon only, with a tooltip). `full` makes it full width on phones.
@@ -57,7 +55,6 @@ export function AddToCalendar({ session, label = false, full = false }: { sessio
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const link = safeHttpsUrl(session.link);
 
   // While open: close on a click outside (capture phase, so it also runs when another menu stops the click) and on Esc.
   useEffect(() => {
@@ -80,8 +77,8 @@ export function AddToCalendar({ session, label = false, full = false }: { sessio
   }, [open]);
 
   const items = [
-    { name: "Google Calendar", href: googleUrl(session, link) },
-    { name: "Outlook", href: outlookUrl(session, link) },
+    { name: "Google Calendar", href: googleUrl(session) },
+    { name: "Outlook", href: outlookUrl(session) },
   ];
 
   return (

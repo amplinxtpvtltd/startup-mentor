@@ -54,7 +54,7 @@ export function PastTab({ sessions, mentors, feedback }: { sessions: PastMentori
                       </span>
                       <span className="text-body-sm text-text-caption">From your mentor</span>
                     </summary>
-                    <p className="mt-2 p-4 rounded-xl bg-surface text-body-md text-on-surface">{session.notes}</p>
+                    <p className="mt-2 p-4 rounded-xl bg-surface text-body-md text-on-surface whitespace-pre-line">{session.notes}</p>
                   </details>
                 </div>
               )}

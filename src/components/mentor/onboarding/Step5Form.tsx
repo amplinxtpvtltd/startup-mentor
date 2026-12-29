@@ -3,33 +3,25 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { getAgreementDownloadUrl, saveOnboardingDraft } from "@/lib/mentor/onboarding";
+import { EMPTY_STEP5, getAgreementDownloadUrl, newestDraft, saveOnboardingDraft, type AgreementId, type AgreementTemplates, type MentorStep5Draft } from "@/lib/mentor/onboarding";
 import { mentorRoutes } from "@/lib/portal/routes";
+import { safeStorageUrl } from "@/lib/safeUrl";
 import { useAutosave } from "@/lib/useAutosave";
 import { useMounted } from "@/lib/useMounted";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
-/** The two agreements every mentor signs (Mentor PRD M-13). PRODUCTION: title, version and download link come from the server (admin-managed templates). */
+/** The two agreements every mentor signs (Mentor PRD M-13). The files and their versions come from the server. */
 const DOCS = [
-  { id: "nda", title: "Non-Disclosure Agreement (NDA)", version: "v1.0", file: "aeco-mentor-nda-v1.0.pdf" },
-  { id: "moa", title: "Memorandum of Agreement (MoA)", version: "v1.0", file: "aeco-mentor-moa-v1.0.pdf" },
+  { id: "nda", title: "Non-Disclosure Agreement (NDA)" },
+  { id: "moa", title: "Memorandum of Agreement (MoA)" },
 ] as const;
-type DocId = (typeof DOCS)[number]["id"];
 
-interface Step5Draft {
-  downloaded: Record<DocId, boolean>;
-  signed: boolean;
-}
-
-/** Nothing is downloaded or ticked until the mentor does it. */
-const EMPTY_STEP5: Step5Draft = { downloaded: { nda: false, moa: false }, signed: false };
-
-const saveStep5 = (data: Step5Draft) => saveOnboardingDraft("step5", data);
+const saveStep5 = (data: MentorStep5Draft) => saveOnboardingDraft("step5", data);
 const TITLE = "Download & sign";
 const SUBTITLE = "Download the NDA and MoA, sign them on paper, then upload the signed copies in the next step.";
 
 /** Steps 4 and 5 of the Mentor onboarding: Download the agreements, then sign them on paper (Mentor PRD M-13). */
-export function Step5Form() {
+export function Step5Form({ serverDraft, templates }: { serverDraft: MentorStep5Draft; templates: AgreementTemplates }) {
   const mounted = useMounted();
   if (!mounted) {
     return (
@@ -38,18 +30,18 @@ export function Step5Form() {
       </MentorWizardFrame>
     );
   }
-  return <Step5Editor />;
+  return <Step5Editor serverDraft={serverDraft} templates={templates} />;
 }
 
-function Step5Editor() {
+function Step5Editor({ serverDraft, templates }: { serverDraft: MentorStep5Draft; templates: AgreementTemplates }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Step5Draft>(EMPTY_STEP5);
-  const [status, setStatus] = useState<Partial<Record<DocId, "loading" | "failed">>>({});
+  const [draft, setDraft] = useState<MentorStep5Draft>(() => newestDraft("step5", serverDraft) ?? EMPTY_STEP5);
+  const [leaving, setLeaving] = useState(false);
+  const [status, setStatus] = useState<Partial<Record<AgreementId, "loading" | "failed">>>({});
   const [errors, setErrors] = useState({ download: false, signed: false });
-  const { saving, savedAt } = useAutosave(saveStep5, draft);
+  const { saving, savedAt, failed, saveNow } = useAutosave(saveStep5, draft);
   const downloadCard = useRef<HTMLElement>(null);
   const signBox = useRef<HTMLInputElement>(null);
-
 
   const allDownloaded = DOCS.every((d) => draft.downloaded[d.id]);
   const downloadedCount = DOCS.filter((d) => draft.downloaded[d.id]).length;
@@ -65,10 +57,10 @@ function Step5Editor() {
   async function startDownload(doc: (typeof DOCS)[number]) {
     setStatus((s) => ({ ...s, [doc.id]: "loading" }));
     try {
-      const url = await getAgreementDownloadUrl(doc.id);
+      const url = safeStorageUrl(await getAgreementDownloadUrl(doc.id));
+      if (!url) throw new Error("No safe link");
       const link = document.createElement("a");
-      link.href = url;
-      link.download = doc.file;
+      link.href = url; // the link itself says "download" and carries the file name
       link.rel = "noopener";
       document.body.appendChild(link);
       link.click();
@@ -81,11 +73,18 @@ function Step5Editor() {
     }
   }
 
+  /** Saves, then opens the last step. When saving fails the mentor stays here and sees the warning. */
+  async function goNext() {
+    setLeaving(true);
+    if (await saveNow()) router.push(mentorRoutes.onboardingStep(7));
+    else setLeaving(false);
+  }
+
   function handleNext() {
     const found = { download: !allDownloaded, signed: !draft.signed };
     setErrors(found);
     if (!found.download && !found.signed) {
-      router.push(mentorRoutes.onboardingStep(7));
+      void goNext();
       return;
     }
     const target = found.download ? downloadCard.current : signBox.current;
@@ -94,13 +93,13 @@ function Step5Editor() {
   }
 
   return (
-    <MentorWizardFrame step={current} title={TITLE} mobileTitle="NDA & MoA" subtitle={SUBTITLE} saving={saving} savedAt={savedAt} errorCount={errorCount} errorSteps={errorSteps} bare backHref={mentorRoutes.onboardingStep(3)} onNext={handleNext}>
-      {/* Step 5: Download your documents */}
+    <MentorWizardFrame step={current} title={TITLE} mobileTitle="NDA & MoA" subtitle={SUBTITLE} saving={saving} savedAt={savedAt} failed={failed} saveNow={saveNow} nextBusy={leaving} errorCount={errorCount} errorSteps={errorSteps} bare backHref={mentorRoutes.onboardingStep(3)} onNext={handleNext}>
+      {/* Step 4: Download your documents */}
       <section ref={downloadCard} id="download" className="relative bg-surface-card rounded-xl shadow-sm p-5 sm:p-6 overflow-hidden scroll-mt-40" aria-labelledby="download-title">
         <div className="absolute top-0 inset-x-0 h-1 bg-linear-to-r from-gradient-start to-gradient-end" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3 mb-1">
           <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-surface-container-low text-primary-container text-label-md flex items-center justify-center" aria-hidden="true">5</span>
+            <span className="w-7 h-7 rounded-lg bg-surface-container-low text-primary-container text-label-md flex items-center justify-center" aria-hidden="true">4</span>
             <h2 id="download-title" className="text-title text-text-heading">Download your documents</h2>
           </div>
           <span className={`text-body-sm font-semibold ${downloadedCount === DOCS.length ? "text-status-success" : "text-text-caption"}`} aria-live="polite">{`${downloadedCount} of ${DOCS.length} downloaded`}</span>
@@ -111,6 +110,7 @@ function Step5Editor() {
             const state = status[doc.id];
             const failed = state === "failed";
             const done = draft.downloaded[doc.id];
+            const template = templates[doc.id]; // null until AmpliNxt has published the document
             return (
               <li key={doc.id} className={`p-3.5 sm:p-4 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${failed ? "bg-error-container/40 border border-status-error/30" : "bg-surface-container-low"}`}>
                 <div className="flex items-center gap-3 min-w-0">
@@ -120,7 +120,7 @@ function Step5Editor() {
                   <div className="min-w-0">
                     <p className="text-label-md text-text-heading">{doc.title}</p>
                     <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                      <span className="text-body-sm text-text-caption">{`${doc.version} · PDF`}</span>
+                      <span className="text-body-sm text-text-caption">{template ? `Version ${template.version} · PDF` : "AmpliNxt has not added this document yet. Please come back later."}</span>
                       {failed ? (
                         <span role="alert" className="inline-flex items-center gap-1 text-body-sm text-status-error font-semibold">
                           <Icon name="error" size={14} filled />
@@ -139,7 +139,7 @@ function Step5Editor() {
                 </div>
                 <button
                   type="button"
-                  disabled={state === "loading"}
+                  disabled={state === "loading" || !template}
                   aria-label={`${failed ? "Retry download: " : "Download "}${doc.title}`}
                   onClick={() => void startDownload(doc)}
                   className={`h-10 px-4 rounded-lg text-label-md inline-flex items-center justify-center gap-1.5 shrink-0 shadow-sm transition-colors disabled:opacity-60 ${failed ? "bg-white text-status-error border border-status-error/30 hover:bg-error-container/40" : "bg-white text-primary-container hover:bg-surface-container-high"}`}
@@ -173,10 +173,10 @@ function Step5Editor() {
         )}
       </section>
 
-      {/* Step 6: Sign the documents (on paper; no e-signing in v1) */}
+      {/* Step 5: Sign the documents (on paper; no e-signing in v1) */}
       <section id="sign" className="bg-surface-card rounded-xl shadow-sm p-5 sm:p-6 scroll-mt-40" aria-labelledby="sign-title">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="w-7 h-7 rounded-lg bg-primary-container text-on-primary text-label-md flex items-center justify-center" aria-hidden="true">6</span>
+          <span className="w-7 h-7 rounded-lg bg-primary-container text-on-primary text-label-md flex items-center justify-center" aria-hidden="true">5</span>
           <h2 id="sign-title" className="text-title text-text-heading">Sign the documents</h2>
         </div>
         <ol className="space-y-3 mb-5">

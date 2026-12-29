@@ -25,11 +25,16 @@ function Chips({ items, className }: { items: string[]; className: string }) {
 
 /**
  * "View" tab of the Mentor profile (Mentor PRD M-26, screen 26): exactly what startups see.
- * The phone and email are never shown here.
+ * The phone and email are never shown here. Without `onEdit` the profile is read-only.
  */
-export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdit: () => void }) {
+export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdit?: () => void }) {
   const model = modelOf(profile.model);
   const days = DAYS.filter((d) => profile.days.includes(d.id)).map((d) => d.label);
+  // Onboarding does not ask for the availability, so a new mentor has none until the Edit tab is saved once.
+  const availability =
+    profile.hours && days.length && profile.from && profile.to
+      ? `Available ${profile.hours} hrs/month · ${days.join(", ")}, ${to12Hour(profile.from)}–${to12Hour(profile.to)} IST`
+      : "Availability not set yet";
   // The LinkedIn link opens in a new tab. Only an https linkedin.com link is ever drawn as a link.
   const linkedin = profile.linkedin && isLinkedIn(profile.linkedin) ? profile.linkedin : "";
 
@@ -55,10 +60,10 @@ export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdi
                     <h2 className="text-headline-md text-text-heading">{profile.fullName}</h2>
                     <span className="px-2.5 py-1 rounded-full bg-success-container text-status-success text-label-sm">{model.label}</span>
                   </div>
-                  <p className="text-body-md text-on-surface-variant mt-0.5">{`${profile.designation}, ${profile.organisation} · ${EXPERIENCE[profile.experience] ?? ""} experience`}</p>
+                  <p className="text-body-md text-on-surface-variant mt-0.5">{[[profile.designation, profile.organisation].filter(Boolean).join(", "), EXPERIENCE[profile.experience] && `${EXPERIENCE[profile.experience]} experience`].filter(Boolean).join(" · ")}</p>
                   <p className="text-body-sm text-text-caption mt-0.5 flex items-center gap-1">
                     <Icon name="location_on" size={16} />
-                    <span>{`${profile.city}, ${profile.state}`}</span>
+                    <span>{[profile.city, profile.state].filter(Boolean).join(", ")}</span>
                   </p>
                 </div>
               </div>
@@ -69,16 +74,18 @@ export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdi
                     LinkedIn
                   </a>
                 )}
+                {onEdit && (
                 <button type="button" onClick={onEdit} className="h-10 px-4 rounded-lg bg-primary-container text-on-primary text-label-md shadow-sm hover:bg-primary-hover inline-flex items-center gap-1.5">
                   <Icon name="edit" size={18} />
                   Edit profile
                 </button>
+                )}
               </div>
             </div>
 
             <p className="mt-5 px-3 py-2.5 rounded-lg bg-surface-container-low text-body-md flex items-start gap-2">
               <Icon name="schedule" size={20} className="text-primary-container shrink-0" />
-              <span>{`Available ${profile.hours} hrs/month · ${days.join(", ")}, ${to12Hour(profile.from)}–${to12Hour(profile.to)} IST`}</span>
+              <span>{availability}</span>
             </p>
 
             <h3 className="mt-6 text-label-sm uppercase tracking-wider text-text-caption">About</h3>
@@ -122,7 +129,7 @@ export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdi
             <dl className="mt-3 grid grid-cols-2 gap-3">
               <div className="bg-surface-card rounded-lg p-3">
                 <dt className="text-body-sm text-text-caption">Hours per month</dt>
-                <dd className="text-headline-sm text-text-heading">{profile.hours}</dd>
+                <dd className="text-headline-sm text-text-heading">{profile.hours ?? "Not set"}</dd>
               </div>
               <div className="bg-surface-card rounded-lg p-3">
                 <dt className="text-body-sm text-text-caption">Startups at once</dt>

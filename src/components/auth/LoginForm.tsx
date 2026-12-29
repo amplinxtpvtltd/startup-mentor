@@ -42,7 +42,9 @@ type Notice =
   | { kind: "invalid" } //                wrong email or password
   | { kind: "locked" } //                 too many failed attempts
   | { kind: "wrong_role"; actualRole: Role } // right password, other portal
-  | { kind: "google_error" }; //          Google sign-in failed
+  | { kind: "google_error" } //           Google sign-in failed
+  | { kind: "temp_expired" } //           AmpliNxt's temporary password ran out
+  | { kind: "server_error" }; //          network or server problem
 
 /**
  * Login screen (PRD S-04 Startup, M-01 Mentor) with the Startup / Mentor switch.
@@ -60,10 +62,16 @@ type Notice =
 export function LoginForm({
   role,
   roleHrefs,
+  googleReady,
+  passwordSaved = false,
 }: {
   role: Role;
   /** Ready-made login address for each role, used by the switch. */
   roleHrefs: Record<Role, string>;
+  /** Google login is switched on in Supabase; otherwise its button is left out. */
+  googleReady: boolean;
+  /** The person just set a new password: show a short confirmation. */
+  passwordSaved?: boolean;
 }) {
   const router = useRouter();
   const copy = COPY[role];
@@ -93,6 +101,12 @@ export function LoginForm({
         case "otp_required":
           router.push(verifyLoginPath(role));
           return;
+        case "set_password":
+          router.push(result.next); // temporary password was right: choose your own one now
+          return;
+        case "temp_password_expired":
+          setNotice({ kind: "temp_expired" });
+          break;
         case "invalid_credentials":
           setNotice({ kind: "invalid" });
           break;
@@ -104,8 +118,8 @@ export function LoginForm({
           break;
       }
     } catch {
-      // Network or server problem: show the same safe message, never the technical error.
-      setNotice({ kind: "invalid" });
+      // Network or server problem: say so without the technical error. "Wrong password" would be untrue here.
+      setNotice({ kind: "server_error" });
     }
     setBusy(false);
   }
@@ -114,7 +128,7 @@ export function LoginForm({
     setBusy(true);
     try {
       const { next } = await continueWithGoogle({ role, intent: "login" });
-      router.push(next);
+      window.location.assign(next); // leaves our site: Google's own page
     } catch {
       setNotice({ kind: "google_error" });
       setBusy(false);
@@ -147,6 +161,13 @@ export function LoginForm({
         </Alert>
       )}
 
+      {passwordSaved && notice.kind === "none" && (
+        <Alert tone="success" title="Password saved">Log in with your new password.</Alert>
+      )}
+      {notice.kind === "temp_expired" && (
+        <Alert title="Your temporary password has expired">It was valid for 48 hours. Ask AmpliNxt for a new one, or use &quot;Forgot password?&quot;.</Alert>
+      )}
+      {notice.kind === "server_error" && <Alert title="Something went wrong">We could not log you in. Please try again.</Alert>}
       {notice.kind === "google_error" && (
         <Alert title="Google sign-in was cancelled or failed">Please try again.</Alert>
       )}
@@ -157,11 +178,14 @@ export function LoginForm({
         </p>
       )}
 
-      <GoogleButton onClick={handleGoogle} disabled={busy || locked}>
-        Continue with Google
-      </GoogleButton>
-
-      <Divider>or log in with email</Divider>
+      {googleReady && (
+        <>
+          <GoogleButton onClick={handleGoogle} disabled={busy || locked}>
+            Continue with Google
+          </GoogleButton>
+          <Divider>or log in with email</Divider>
+        </>
+      )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <TextField

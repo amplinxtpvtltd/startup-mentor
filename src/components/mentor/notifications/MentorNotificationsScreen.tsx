@@ -5,11 +5,20 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { MentorEmpty } from "@/components/mentor/MentorEmpty";
 import { formatNotificationTime, sameDayIst } from "@/lib/mentor/format";
+import { mentorRoutes } from "@/lib/portal/routes";
 import { usePortalSession } from "@/lib/portal/session-context";
 
 /** The kinds of notification and the words shown on each item and on the filter chips (Mentor PRD M-27). */
 const TYPES: Record<string, string> = { requests: "Requests", sessions: "Sessions", startups: "Startups", association: "Association" };
 const CHIPS = [{ id: "all", label: "All" }, { id: "unread", label: "Unread" }, ...Object.entries(TYPES).map(([id, label]) => ({ id, label }))];
+
+/** The kind of a notification follows from the page it opens. */
+function kindOf(href: string): string {
+  if (href.startsWith(mentorRoutes.sessions)) return "sessions";
+  if (href.startsWith(mentorRoutes.requests)) return "requests";
+  if (href.startsWith(mentorRoutes.startups)) return "startups";
+  return "association";
+}
 
 /**
  * Notifications page (Mentor PRD M-27): every notification, newest first, in groups "Today" and "Earlier",
@@ -22,7 +31,7 @@ export function MentorNotificationsScreen({ now, initialFilter }: { now: number;
   const [announce, setAnnounce] = useState("");
 
   const sorted = [...notifications].sort((a, b) => b.at - a.at);
-  const matches = (n: (typeof sorted)[number], f: string) => f === "all" || (f === "unread" ? !n.isRead : n.category === f);
+  const matches = (n: (typeof sorted)[number], f: string) => f === "all" || (f === "unread" ? !n.isRead : kindOf(n.href) === f);
   const shown = sorted.filter((n) => matches(n, filter));
   const groups = [
     { label: "Today", items: shown.filter((n) => sameDayIst(n.at, now)) },
@@ -104,7 +113,7 @@ export function MentorNotificationsScreen({ now, initialFilter }: { now: number;
                               <span className="text-body-sm text-text-caption shrink-0 whitespace-nowrap">{formatNotificationTime(n.at, now)}</span>
                             </span>
                             <span className="block text-body-md text-on-surface-variant mt-0.5">{n.body}</span>
-                            <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-surface-container-low text-label-sm text-secondary">{TYPES[n.category] ?? "General"}</span>
+                            <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-surface-container-low text-label-sm text-secondary">{TYPES[kindOf(n.href)]}</span>
                           </span>
                           <span className={`w-2.5 h-2.5 mt-1.5 rounded-full shrink-0 ${n.isRead ? "bg-transparent" : "bg-primary-container"}`} role={n.isRead ? undefined : "img"} aria-label={n.isRead ? undefined : "Unread"} />
                         </Link>

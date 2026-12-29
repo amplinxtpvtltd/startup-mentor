@@ -47,10 +47,15 @@ export function StartupProfileScreen({ data, startup: s, fromInterest }: { data:
   const tagKey: CardTag | null = state === "none" ? (s.match ? "match" : null) : state;
   const capText = `You mentor ${running.length} of ${capacity} startups`;
 
-  /** Sends the offer to AmpliNxt. On failure the pop-up closes and an error toast asks to try again. */
+  /** Sends the offer to AmpliNxt. Refused or failed: the pop-up closes and a message says why. */
   async function send(focus: string[], note: string) {
     try {
-      await sendOffer({ startupId: s.id, focus, note });
+      const refusal = await sendOffer({ startupId: s.id, focus, note });
+      if (refusal) {
+        setDialogOpen(false);
+        showToast(refusal, "error", "offer");
+        return;
+      }
     } catch {
       setDialogOpen(false);
       showToast("We could not send your offer. Please try again.", "error", "offer");
@@ -140,22 +145,24 @@ export function StartupProfileScreen({ data, startup: s, fromInterest }: { data:
                 ["Solution", s.solution],
                 ["Customers", s.customers],
               ] as const
-            ).map(([title, text]) => (
+            ).filter(([, text]) => text).map(([title, text]) => (
               <section key={title} className="bg-surface-card rounded-xl shadow-sm p-4 md:p-6">
                 <h2 className="text-label-md md:text-headline-sm text-text-heading mb-1.5 md:mb-2.5">{title}</h2>
                 <p className="text-body-md md:text-body-lg text-on-surface-variant">{text}</p>
               </section>
             ))}
+            {s.domains.length > 0 && (
             <section className="bg-surface-card rounded-xl shadow-sm p-4 md:p-6">
-              <h2 className="text-label-md md:text-headline-sm text-text-heading mb-2.5 md:mb-3">Help needed</h2>
+              <h2 className="text-label-md md:text-headline-sm text-text-heading mb-2.5 md:mb-3">Innovation domains</h2>
               <div className="flex flex-wrap gap-2">
-                {s.help.map((h) => (
+                {s.domains.map((h) => (
                   <span key={h} className="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/60 text-label-md text-on-surface">
                     {h}
                   </span>
                 ))}
               </div>
             </section>
+            )}
             {/* Locked: shared only after AmpliNxt assigns the startup (PRD M-29) */}
             <section className="bg-surface-container-low rounded-xl border border-outline-variant/60 p-4 md:p-6">
               <div className="flex items-start gap-3 mb-3 md:mb-4">

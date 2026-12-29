@@ -11,6 +11,7 @@ import { MAX_NOTES, saveSessionNotes } from "@/lib/mentor/notes";
 import { clearDraft, readDraft, writeDraft, type NotesDraft } from "@/lib/mentor/notesDraft";
 import { appendNotes, cleanNotesHtml, notesText, parseNotes } from "@/lib/mentor/notesHtml";
 import { mentorRoutes } from "@/lib/portal/routes";
+import { useMentorSession } from "@/lib/portal/session-context";
 import { useMounted } from "@/lib/useMounted";
 import { FeedbackCard } from "./FeedbackCard";
 import { NotesView } from "./NotesView";
@@ -58,6 +59,7 @@ export function SessionNotesScreen({ detail }: { detail: SessionDetail }) {
 function LoadedScreen({ detail }: { detail: SessionDetail }) {
   const { startup, assignmentId } = detail;
   const sid = detail.session.id;
+  const readOnly = useMentorSession().access === "ended"; // after the association has ended notes and ratings can only be read
   // Starts from what the server sent; after a good save the notes are updated here so the page shows them at once.
   const [session, setSession] = useState(detail.session);
   const endsAt = session.start + session.minutes * MINUTE;
@@ -72,6 +74,7 @@ function LoadedScreen({ detail }: { detail: SessionDetail }) {
   }
 
   const done = !!session.notes;
+  if (readOnly && !done && !session.mentorFeedback) return <Frame><Message icon="edit_off" title="No notes for this session" text="Your association with AmpliNxt has ended, so notes can no longer be added." /></Frame>;
   return (
     <Frame>
       {/* Session header: startup, topic, date / time, status */}
@@ -103,18 +106,19 @@ function LoadedScreen({ detail }: { detail: SessionDetail }) {
         </div>
         <span className={`self-start lg:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-label-sm whitespace-nowrap ${done ? "bg-success-container text-status-success" : "bg-warning-container text-status-warning"}`}>
           <Icon name={done ? "check_circle" : "edit_note"} size={16} filled />
-          <span>{done ? "Notes added" : "Notes needed"}</span>
+          <span>{done ? "Notes added" : readOnly ? "No notes" : "Notes needed"}</span>
         </span>
       </section>
 
       <NotesSection
         sessionId={sid}
+        readOnly={readOnly}
         startupName={startup.name}
         saved={{ notes: !!session.notes, html: session.notesHtml ?? "", savedAt: session.notesSavedAt }}
         onSaved={(html, savedAt) => setSession((current) => ({ ...current, notes: true, notesHtml: html, notesSavedAt: savedAt }))}
       >
         {/* The feedback card sits between the notes and the sticky save bar. */}
-        <FeedbackCard sessionId={sid} startupName={startup.name} initial={session.mentorFeedback ?? null} />
+        {(!readOnly || session.mentorFeedback) && <FeedbackCard sessionId={sid} readOnly={readOnly} startupName={startup.name} initial={session.mentorFeedback ?? null} />}
       </NotesSection>
     </Frame>
   );
@@ -137,12 +141,14 @@ const TOOLS: Array<{ cmd: Format; label: string; icon: string }> = [
  */
 function NotesSection({
   sessionId,
+  readOnly,
   startupName,
   saved,
   onSaved,
   children,
 }: {
   sessionId: string;
+  readOnly: boolean;
   startupName: string;
   saved: { notes: boolean; html: string; savedAt?: number };
   onSaved: (html: string, savedAt: number) => void;
@@ -156,9 +162,9 @@ function NotesSection({
   const focusEdit = useRef(false);
 
   // Start from the draft kept on this device, if there is one.
-  const [initial] = useState(() => ({ draft: readDraft(sessionId) as NotesDraft | null }));
+  const [initial] = useState(() => ({ draft: readOnly ? null : readDraft(sessionId) }));
   const [draft, setDraft] = useState<NotesDraft | null>(initial.draft);
-  const [mode, setMode] = useState<Mode>(saved.notes && !initial.draft ? "read" : "edit");
+  const [mode, setMode] = useState<Mode>(readOnly || (saved.notes && !initial.draft) ? "read" : "edit");
   // What the editor is filled with when edit mode opens (the key makes the same text load again after Discard).
   const [seed, setSeed] = useState({ html: initial.draft ? initial.draft.html : saved.html, key: 0 });
   const [count, setCount] = useState(() => notesText(parseNotes(initial.draft ? initial.draft.html : saved.html)).trim().length);
@@ -373,7 +379,11 @@ function NotesSection({
           </div>
         ) : (
           <div>
-            <NotesView html={saved.html} className="text-body-md text-on-surface leading-relaxed p-4 rounded-xl bg-surface-container-low" />
+            {saved.notes ? (
+              <NotesView html={saved.html} className="text-body-md text-on-surface leading-relaxed p-4 rounded-xl bg-surface-container-low" />
+            ) : (
+              <p className="text-body-md text-text-caption">No notes were added.</p>
+            )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-body-sm text-text-caption flex items-center gap-1">
                 {saved.savedAt ? (
@@ -383,10 +393,12 @@ function NotesSection({
                   </>
                 ) : null}
               </span>
+              {!readOnly && (
               <button ref={editButton} type="button" onClick={() => enterEdit(false, true)} className="h-10 px-4 rounded-lg bg-surface-container-low text-primary-container text-label-md hover:bg-surface-container-high inline-flex items-center gap-1.5">
                 <Icon name="edit" size={18} />
                 <span>Edit notes</span>
               </button>
+              )}
             </div>
           </div>
         )}

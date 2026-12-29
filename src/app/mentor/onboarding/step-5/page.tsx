@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Step5Form } from "@/components/mentor/onboarding/Step5Form";
+import { requireWizard } from "@/lib/mentor/guard";
+import { getAgreementTemplates, getOnboardingAnswers } from "@/lib/mentor/onboarding.data";
 
 export const metadata: Metadata = { title: "Onboarding — Download & sign" };
 
@@ -8,5 +10,7 @@ export const metadata: Metadata = { title: "Onboarding — Download & sign" };
  * (/mentor/onboarding/step-5, Mentor PRD M-13). `#sign` jumps to the signing card.
  */
 export default async function MentorOnboardingStep5() {
-  return <Step5Form />;
+  await requireWizard();
+  const [answers, templates] = await Promise.all([getOnboardingAnswers(), getAgreementTemplates()]);
+  return <Step5Form serverDraft={answers.step5} templates={templates} />;
 }

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
-import { EMPTY_STEP6, saveRegistrationDraft, type FounderDraft, type Step6Draft } from "@/lib/startup/registration";
+import { saveRegistrationDraft, type FounderDraft, type Step6Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
 import { WizardFrame } from "./WizardFrame";
 
@@ -17,7 +17,7 @@ const SUBTITLE = "Who we should contact about your application.";
 const hasPhone = (founder: FounderDraft | undefined) => !!founder && founder.phone.replace(/\D/g, "").length === 10;
 
 /** Step 6 of the registration wizard: Contact & consent (Startup PRD S-07). */
-export function Step6Form({ serverFounders, serverDraft }: { serverFounders: FounderDraft[] | null; serverDraft: Step6Draft | null }) {
+export function Step6Form({ serverFounders, serverDraft }: { serverFounders: FounderDraft[]; serverDraft: Step6Draft }) {
   return <Step6Editor serverFounders={serverFounders} serverDraft={serverDraft} />;
 }
 
@@ -56,21 +56,29 @@ function ConsentBox({
   );
 }
 
-function Step6Editor({ serverFounders, serverDraft }: { serverFounders: FounderDraft[] | null; serverDraft: Step6Draft | null }) {
+function Step6Editor({ serverFounders, serverDraft }: { serverFounders: FounderDraft[]; serverDraft: Step6Draft }) {
   const router = useRouter();
   // The founders saved in step 2 (only those with a name). Empty until the server sends them.
-  const [founders] = useState<FounderDraft[]>(() => (serverFounders ?? []).filter((f) => f.name.trim()));
+  const [founders] = useState<FounderDraft[]>(() => serverFounders.filter((f) => f.name.trim()));
   // Start from the draft the server saved. A saved contact that no longer exists is cleared.
   const [form, setForm] = useState<Step6Draft>(() => {
-    const saved = serverDraft ?? EMPTY_STEP6;
+    const saved = serverDraft;
     return { ...saved, contactPerson: founders[Number(saved.contactPerson)] ? saved.contactPerson : "" };
   });
   const [errors, setErrors] = useState({ person: false, phone: false, consent: false });
-  const { saving, failed } = useAutosave(saveStep6, form);
+  const { saving, failed, saveNow } = useAutosave(saveStep6, form);
   const select = useRef<HTMLSelectElement>(null);
   const shareBox = useRef<HTMLInputElement>(null);
 
   const chosen = form.contactPerson === "" ? undefined : founders[Number(form.contactPerson)];
+
+  /** All answers are fine: save them, then open step 7. When saving fails the founder stays here and sees the warning. */
+  const [leaving, setLeaving] = useState(false);
+  async function goNext() {
+    setLeaving(true);
+    if (await saveNow()) router.push(startupRoutes.registerStep(7));
+    else setLeaving(false);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,7 +86,7 @@ function Step6Editor({ serverFounders, serverDraft }: { serverFounders: FounderD
     const found = { person: !form.contactPerson, phone: !!chosen && !hasPhone(chosen), consent: !form.consentShare };
     setErrors(found);
     if (!found.person && !found.phone && !found.consent) {
-      router.push(startupRoutes.registerStep(7));
+      void goNext();
       return;
     }
     requestAnimationFrame(() => {
@@ -89,7 +97,7 @@ function Step6Editor({ serverFounders, serverDraft }: { serverFounders: FounderD
   }
 
   return (
-    <WizardFrame step={6} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} spaced>
+    <WizardFrame step={6} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} saveNow={saveNow} nextBusy={leaving} spaced>
       <form id="step-form" onSubmit={handleSubmit} noValidate className="space-y-8">
         {/* Primary contact: chosen from the founders of step 2 */}
         <div className="max-w-md">

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Step2Form } from "@/components/mentor/onboarding/Step2Form";
-import { getOnboardingAccount } from "@/lib/mentor/onboarding";
+import { requireWizard } from "@/lib/mentor/guard";
+import { getOnboardingAccount, getOnboardingAnswers } from "@/lib/mentor/onboarding.data";
 
 export const metadata: Metadata = { title: "Onboarding — Professional details" };
 
 /** Onboarding step 2 of 6: Professional details (/mentor/onboarding/step-2, Mentor PRD M-10). */
 export default async function MentorOnboardingStep2() {
-  const account = await getOnboardingAccount();
-  // PRODUCTION: pass the mentor's saved draft from the server (null until the draft loader is connected).
-  return <Step2Form account={account} serverDraft={null} />;
+  await requireWizard();
+  const [account, answers] = await Promise.all([getOnboardingAccount(), getOnboardingAnswers()]);
+  return <Step2Form account={account} serverDraft={answers.saved.step2 ? answers.step2 : null} />;
 }

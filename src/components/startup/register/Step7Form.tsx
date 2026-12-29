@@ -7,7 +7,8 @@ import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { CATEGORIES, DOMAINS, FUNDING, STAGES, TEAM_SIZES } from "@/lib/startup/options";
 import { formatFileSize } from "@/lib/startup/onboarding";
-import { EMPTY_DRAFTS, REGISTRATION_DOCS, submitRegistration, WIZARD_STEPS, type RegistrationDrafts } from "@/lib/startup/registration";
+import { REGISTRATION_DOCS, WIZARD_STEPS, type RegistrationDrafts } from "@/lib/startup/registration";
+import { submitRegistration, type SubmitResult } from "@/lib/startup/submit";
 import { findMissing, initialsOf, namedFounders, rupeesLabel } from "@/lib/startup/registrationReview";
 import { displayHost, safeHttpsUrl } from "@/lib/safeUrl";
 import { WizardFrame } from "./WizardFrame";
@@ -15,8 +16,15 @@ import { WizardFrame } from "./WizardFrame";
 const TITLE = "Review & submit";
 const SUBTITLE = "This is your one-page profile as mentors and investors will see it. Check it, then submit.";
 
+/** What the founder reads when the application was not sent. */
+const SUBMIT_ERRORS = {
+  closed: "Applications are closed at the moment. Your answers are saved, so you can submit when the next intake opens.",
+  refused: "One of your answers was not accepted. Check the links, names and documents in the steps above, then submit again.",
+  failed: "We could not submit your application. Check your connection and try again.",
+} as const;
+
 /** Step 7 of the registration wizard: Review & submit (Startup PRD S-07). */
-export function Step7Form({ serverDrafts }: { serverDrafts: RegistrationDrafts | null }) {
+export function Step7Form({ serverDrafts }: { serverDrafts: RegistrationDrafts }) {
   return <Step7Review serverDrafts={serverDrafts} />;
 }
 
@@ -48,9 +56,9 @@ function Para({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts | null }) {
+function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts }) {
   const router = useRouter();
-  const [drafts] = useState<RegistrationDrafts>(() => serverDrafts ?? EMPTY_DRAFTS);
+  const drafts = serverDrafts;
   const { step1, step2, step3, step4, step5, step6 } = drafts;
   const missing = findMissing(drafts);
   const missingSteps = Object.keys(missing).map(Number);
@@ -58,7 +66,7 @@ function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts | null
 
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState(false);
+  const [submitError, setSubmitError] = useState<Exclude<SubmitResult["status"], "ok"> | null>(null);
   const summary = useRef<HTMLDivElement>(null);
   // Phones fold the checklist away once everything is complete; desktop always keeps it open.
   const isNarrow = () => window.matchMedia("(max-width: 1023px)").matches;
@@ -73,14 +81,20 @@ function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts | null
       return;
     }
     setSubmitting(true);
-    setSubmitError(false);
+    setSubmitError(null);
     try {
-      await submitRegistration(drafts);
-      router.push(startupRoutes.registerSuccess);
+      // The server sends the answers it has saved, not what this page shows.
+      const { status } = await submitRegistration();
+      if (status === "ok") {
+        router.push(startupRoutes.registerSuccess);
+        return; // keep the button busy while the next page loads
+      }
+      setSubmitError(status);
     } catch {
-      setSubmitError(true);
-      setSubmitting(false);
+      setSubmitError("failed");
     }
+    setSubmitting(false);
+    window.scrollTo({ top: 0, behavior: "smooth" }); // the message is at the top
   }
 
   const website = safeHttpsUrl(step1.website);
@@ -122,7 +136,7 @@ function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts | null
       )}
       {submitError && (
         <div role="alert" className="mb-5 rounded-xl border border-status-error/40 bg-error-container/40 p-4 text-body-sm text-status-error">
-          We could not submit your application. Check your connection and try again.
+          {SUBMIT_ERRORS[submitError]}
         </div>
       )}
 

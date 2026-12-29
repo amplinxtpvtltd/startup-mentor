@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SessionsScreen } from "@/components/mentor/sessions/SessionsScreen";
-import { getMentorData } from "@/lib/mentor/api";
+import { getMentorData } from "@/lib/mentor/api.data";
 
 export const metadata: Metadata = { title: "Sessions" };
 

@@ -1,20 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { AddToCalendar } from "@/components/mentor/AddToCalendar";
 import { DAY, MINUTE } from "@/lib/datetime";
 import { formatClock, formatDateGb, formatTodayLong, formatWhen } from "@/lib/mentor/format";
 import type { MentorData } from "@/lib/mentor/types";
+import { JOIN_EARLY, useSessionClock } from "@/lib/mentor/useSessionClock";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { useMentorSession } from "@/lib/portal/session-context";
 import { safeHttpsUrl } from "@/lib/safeUrl";
-
-/** "Join" turns on this long before the start (PRD M-16). */
-const JOIN_EARLY = 15 * MINUTE;
-/** How often "Starts in N min" and Join are refreshed while the page stays open. */
-const CLOCK_TICK_MS = 30_000;
 
 interface NextAction {
   title: string;
@@ -31,13 +26,7 @@ interface NextAction {
  */
 export function MentorDashboardScreen({ data }: { data: MentorData }) {
   const { user } = useMentorSession();
-  const [now, setNow] = useState(data.now);
-
-  // Refresh the clock every 30 s so session timing and the Join button stay right while the page is open.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useSessionClock(data.now, data.sessions); // session timing and Join stay right while the page is open
 
   // Sessions and the capacity come from the server only.
   const sessions = data.sessions;
@@ -61,7 +50,7 @@ export function MentorDashboardScreen({ data }: { data: MentorData }) {
   for (const assignment of newAssignments) {
     const startup = startupOf(assignment.startupId);
     if (!startup) continue;
-    actions.push({ title: `New startup assigned: ${startup.name}`, text: `Goal: ${assignment.goal}`, when: `Assigned ${formatDateGb(assignment.assignedAt)}`, label: "View startup", href: mentorRoutes.request(assignment.id), icon: "assignment_ind" });
+    actions.push({ title: `New startup assigned: ${startup.name}`, text: assignment.goal ? `Goal: ${assignment.goal}` : "Open it to read about the startup.", when: `Assigned ${formatDateGb(assignment.assignedAt)}`, label: "View startup", href: mentorRoutes.request(assignment.id), icon: "assignment_ind" });
   }
   for (const session of sessions.filter((s) => s.start + s.minutes * MINUTE < now && s.notes === false)) {
     const startup = startupOf(session.startupId);
@@ -200,13 +189,13 @@ export function MentorDashboardScreen({ data }: { data: MentorData }) {
                 ) : soon ? (
                   <button type="button" disabled className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-lg bg-surface-container-low text-text-caption text-label-md cursor-not-allowed w-full sm:w-auto shrink-0">
                     <Icon name="videocam" size={18} />
-                    <span>{live ? "Meeting link not added yet" : `Join opens at ${formatClock(session.start - JOIN_EARLY)}`}</span>
+                    <span>{!session.linkAdded ? "Meeting link not added yet" : live ? "Opening…" : `Join opens at ${formatClock(session.start - JOIN_EARLY)}`}</span>
                   </button>
                 ) : (
                   <AddToCalendar
                     label
                     full
-                    session={{ title: `Mentoring: ${startup.name} - ${session.topic}`, start: session.start, end: session.start + session.minutes * MINUTE, link: session.link, name: startup.name }}
+                    session={{ title: `Mentoring: ${startup.name} - ${session.topic}`, start: session.start, end: session.start + session.minutes * MINUTE, name: startup.name }}
                   />
                 )}
               </li>

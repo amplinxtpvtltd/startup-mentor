@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { MentorNotificationsScreen } from "@/components/mentor/notifications/MentorNotificationsScreen";
-import { getMentorData } from "@/lib/mentor/api";
+import { currentTime } from "@/lib/datetime";
 
 export const metadata: Metadata = { title: "Notifications" };
 
@@ -10,6 +10,6 @@ export const metadata: Metadata = { title: "Notifications" };
  */
 export default async function MentorNotificationsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   const { filter } = await searchParams;
-  const { now } = await getMentorData(); // the server time, so "12 min ago" agrees between server and browser
+  const now = currentTime(); // the server time, so "12 min ago" agrees between server and browser
   return <MentorNotificationsScreen now={now} initialFilter={filter ?? "all"} />;
 }

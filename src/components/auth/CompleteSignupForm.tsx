@@ -10,7 +10,7 @@ import { PhoneField } from "@/components/ui/PhoneField";
 import { TextField } from "@/components/ui/TextField";
 import { completeGoogleSignup } from "@/lib/auth/api";
 import type { Role } from "@/lib/auth/role";
-import { signupPath, verifyPhonePath } from "@/lib/auth/routes";
+import { signupPath, } from "@/lib/auth/routes";
 import type { GoogleProfile } from "@/lib/auth/types";
 import { DEFAULT_COUNTRY_CODE, isValidName, isValidPhone } from "@/lib/validation";
 import { CardBand, ScreenTitle } from "./AuthShell";
@@ -42,10 +42,13 @@ type Errors = Partial<Record<"fullName" | "organisation" | "phone" | "terms", st
 export function CompleteSignupForm({
   role,
   profile,
+  phoneStep,
 }: {
   role: Role;
   /** What Google returned. In production this comes from the server session. */
   profile: GoogleProfile;
+  /** Phone codes are switched on; otherwise the step marker leaves that step out. */
+  phoneStep: boolean;
 }) {
   const router = useRouter();
   const isMentor = role === "mentor";
@@ -84,7 +87,7 @@ export function CompleteSignupForm({
 
     setBusy(true);
     try {
-      await completeGoogleSignup({
+      const { next } = await completeGoogleSignup({
         role,
         fullName: fullName.trim(),
         emailType: isMentor ? emailType : undefined,
@@ -92,7 +95,7 @@ export function CompleteSignupForm({
         countryCode,
         phone,
       });
-      router.push(verifyPhonePath(role, "google"));
+      router.push(next);
     } catch {
       setFailed(true);
       setBusy(false);
@@ -101,7 +104,7 @@ export function CompleteSignupForm({
 
   return (
     <>
-      <StepIndicator flow="google" current={1} label="Signup progress" />
+      <StepIndicator flow={phoneStep ? "google" : "googleNoPhone"} current={1} label="Signup progress" />
       <ScreenTitle title={isMentor ? "Finish creating your mentor account" : "Complete your signup"}>
         Just a few more details to set up your account.
       </ScreenTitle>

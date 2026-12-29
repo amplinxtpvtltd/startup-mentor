@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RequestsScreen } from "@/components/mentor/requests/RequestsScreen";
-import { getMentorData } from "@/lib/mentor/api";
+import { getMentorData } from "@/lib/mentor/api.data";
 import { pickInitialTab } from "@/lib/mentor/requests";
 
 export const metadata: Metadata = { title: "Startup requests" };

@@ -5,8 +5,9 @@ import { useState, type FormEvent } from "react";
 import { Select } from "@/components/ui/Select";
 import { TextField } from "@/components/ui/TextField";
 import { startupRoutes } from "@/lib/portal/routes";
+import { formatFileSize } from "@/lib/startup/onboarding";
 import { STATES } from "@/lib/startup/options";
-import { EMPTY_STEP1, foundedYearOptions, saveRegistrationDraft, type Step1Draft } from "@/lib/startup/registration";
+import { foundedYearOptions, isLinkedInUrl, saveRegistrationDraft, uploadWizardPhoto, type Step1Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
 import { LogoUpload, type LogoPreview } from "./LogoUpload";
 import { WizardFrame } from "./WizardFrame";
@@ -24,16 +25,6 @@ function isHttpsUrl(value: string): boolean {
     return false;
   }
 }
-/** A LinkedIn page address must be https and on linkedin.com. */
-function isLinkedInUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && /(^|\.)linkedin\.com$/i.test(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
 const TITLE = "Basic details";
 const SUBTITLE = "Tell us about your startup.";
 
@@ -41,33 +32,52 @@ const SUBTITLE = "Tell us about your startup.";
  * Step 1 of the registration wizard: Basic details (Startup PRD S-07).
  * Starts from the draft the server saved, or from blank fields.
  */
-export function Step1Form({ currentYear, serverDraft }: { currentYear: number; serverDraft: Step1Draft | null }) {
-  return <Step1Editor currentYear={currentYear} serverDraft={serverDraft} />;
+export function Step1Form({ currentYear, serverDraft, logoUrl }: { currentYear: number; serverDraft: Step1Draft; logoUrl?: string }) {
+  return <Step1Editor currentYear={currentYear} serverDraft={serverDraft} logoUrl={logoUrl} />;
 }
 
-function Step1Editor({ currentYear, serverDraft }: { currentYear: number; serverDraft: Step1Draft | null }) {
+function Step1Editor({ currentYear, serverDraft, logoUrl }: { currentYear: number; serverDraft: Step1Draft; logoUrl?: string }) {
   const router = useRouter();
   // Start from the draft the server saved, or from blank fields.
-  const [form, setForm] = useState<Step1Draft>(() => serverDraft ?? EMPTY_STEP1);
+  const [form, setForm] = useState<Step1Draft>(() => serverDraft);
   const [errors, setErrors] = useState<Errors>({});
-  // The logo is optional and starts empty.
-  const [logo, setLogo] = useState<LogoPreview | null>(null);
-  const { saving, failed } = useAutosave(saveStep1, form);
+  // The logo is optional. `logo` is what the box shows; the draft keeps the uploaded file's place in private storage.
+  const [logo, setLogo] = useState<LogoPreview | null>(() => (serverDraft.logoPath ? { src: logoUrl ?? "", name: serverDraft.logoName, sizeText: formatFileSize(serverDraft.logoSize) } : null));
+
+  /** Uploads a picked logo; the box shows it only after the upload worked. */
+  async function pickLogo(file: File, preview: LogoPreview) {
+    const logoPath = await uploadWizardPhoto(file);
+    setLogo(preview);
+    setForm((current) => ({ ...current, logoPath, logoName: file.name.slice(0, 120), logoSize: file.size }));
+  }
+  function removeLogo() {
+    setLogo(null);
+    setForm((current) => ({ ...current, logoPath: "", logoName: "", logoSize: 0 }));
+  }
+  const { saving, failed, saveNow } = useAutosave(saveStep1, form);
 
   const set = (key: keyof Step1Draft, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined })); // typing clears that field's error
   };
 
+  /** All answers are fine: save them, then open step 2. When saving fails the founder stays here and sees the warning. */
+  const [leaving, setLeaving] = useState(false);
+  async function goNext() {
+    setLeaving(true);
+    if (await saveNow()) router.push(startupRoutes.registerStep(2));
+    else setLeaving(false);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found: Errors = {};
     if (form.startupName.trim().length < 2) found.startupName = "Enter your startup name.";
     if (!form.foundedYear) found.foundedYear = "Select the year you were founded.";
-    if (form.hqCity.trim() === "") found.hqCity = "Enter your HQ city.";
+    if (form.hqCity.trim().length < 2) found.hqCity = "Enter your HQ city.";
     if (!form.hqState) found.hqState = "Select your state.";
     if (!isHttpsUrl(form.website.trim())) found.website = "Enter a valid URL starting with https://";
-    if (form.linkedin.trim() !== "" && !isLinkedInUrl(form.linkedin.trim())) found.linkedin = "Enter a linkedin.com URL.";
+    if (form.linkedin.trim() !== "" && !isLinkedInUrl(form.linkedin.trim())) found.linkedin = "Enter a link like https://linkedin.com/company/your-startup";
     // The logo is optional: nothing to check here (a wrong type or size is caught when a file is picked).
     setErrors(found);
     if (Object.keys(found).length > 0) {
@@ -78,11 +88,11 @@ function Step1Editor({ currentYear, serverDraft }: { currentYear: number; server
       });
       return;
     }
-    router.push(startupRoutes.registerStep(2));
+    void goNext();
   }
 
   return (
-    <WizardFrame step={1} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed}>
+    <WizardFrame step={1} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} saveNow={saveNow} nextBusy={leaving}>
       <form id="step-form" onSubmit={handleSubmit} noValidate className="space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-5">
           <TextField
@@ -144,7 +154,7 @@ function Step1Editor({ currentYear, serverDraft }: { currentYear: number; server
             error={errors.linkedin}
           />
         </div>
-        <LogoUpload logo={logo} onChange={setLogo} />
+        <LogoUpload logo={logo} onPick={pickLogo} onRemove={removeLogo} />
       </form>
     </WizardFrame>
   );

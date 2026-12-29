@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
-import { BUSINESS_TEXT_FIELDS, EMPTY_STEP4, MAX_COMPETITORS, saveRegistrationDraft, type Step4Draft } from "@/lib/startup/registration";
+import { BUSINESS_TEXT_FIELDS, MAX_COMPETITORS, saveRegistrationDraft, type Step4Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
 import { WizardFrame } from "./WizardFrame";
 
@@ -26,16 +26,16 @@ function valuationWords(digits: string): string {
 }
 
 /** Step 4 of the registration wizard: Business profile (Startup PRD S-07). */
-export function Step4Form({ serverDraft }: { serverDraft: Step4Draft | null }) {
+export function Step4Form({ serverDraft }: { serverDraft: Step4Draft }) {
   return <Step4Editor serverDraft={serverDraft} />;
 }
 
-function Step4Editor({ serverDraft }: { serverDraft: Step4Draft | null }) {
+function Step4Editor({ serverDraft }: { serverDraft: Step4Draft }) {
   const router = useRouter();
-  const [form, setForm] = useState<Step4Draft>(() => serverDraft ?? EMPTY_STEP4); // the server's saved draft, or blank answers
+  const [form, setForm] = useState<Step4Draft>(() => serverDraft); // the server's saved draft, or blank answers
   const [tagText, setTagText] = useState("");
   const [errors, setErrors] = useState<Record<string, boolean>>({});
-  const { saving, failed } = useAutosave(saveStep4, form);
+  const { saving, failed, saveNow } = useAutosave(saveStep4, form);
   const full = form.competitors.length >= MAX_COMPETITORS;
 
   /** Adds a competitor name (commas removed, cut to 40 characters, no duplicates, at most 10). */
@@ -56,13 +56,21 @@ function Step4Editor({ serverDraft }: { serverDraft: Step4Draft | null }) {
     }
   }
 
+  /** All answers are fine: save them, then open step 5. When saving fails the founder stays here and sees the warning. */
+  const [leaving, setLeaving] = useState(false);
+  async function goNext() {
+    setLeaving(true);
+    if (await saveNow()) router.push(startupRoutes.registerStep(5));
+    else setLeaving(false);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found: Record<string, boolean> = {};
     for (const field of BUSINESS_TEXT_FIELDS) found[field.id] = form[field.id].trim() === "";
     setErrors(found);
     if (!Object.values(found).some(Boolean)) {
-      router.push(startupRoutes.registerStep(5));
+      void goNext();
       return;
     }
     requestAnimationFrame(() => {
@@ -73,7 +81,7 @@ function Step4Editor({ serverDraft }: { serverDraft: Step4Draft | null }) {
   }
 
   return (
-    <WizardFrame step={4} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} spaced6>
+    <WizardFrame step={4} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} saveNow={saveNow} nextBusy={leaving} spaced6>
       <form id="step-form" onSubmit={handleSubmit} noValidate className="space-y-6">
         <div className="space-y-6">
           {BUSINESS_TEXT_FIELDS.map((field) => {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ProfileEditScreen } from "@/components/startup/profile/ProfileEditScreen";
-import { getStartupProfile } from "@/lib/startup/profile";
+import { getStartupProfile } from "@/lib/startup/profile.data";
 
 export const metadata: Metadata = { title: "Edit startup profile" };
 

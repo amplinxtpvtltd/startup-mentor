@@ -28,3 +28,17 @@ export function displayHost(url: string): string {
     return url;
   }
 }
+
+/**
+ * A signed file link from our own Supabase Storage, or null. Its address may be plain http on the
+ * review server, so it is compared with the configured Supabase address instead of requiring https.
+ */
+export function safeStorageUrl(value: string | undefined | null): string | null {
+  try {
+    const url = new URL(value ?? "");
+    const own = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    return url.origin === own.origin && url.pathname.startsWith("/storage/v1/") ? url.href : null;
+  } catch {
+    return null;
+  }
+}

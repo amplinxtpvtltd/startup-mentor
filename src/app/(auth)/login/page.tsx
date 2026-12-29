@@ -3,6 +3,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { parseRole, ROLES, type Role } from "@/lib/auth/role";
 import { loginPath } from "@/lib/auth/routes";
+import { googleReady } from "@/lib/auth/flow";
 
 export const metadata: Metadata = { title: "Login" };
 
@@ -16,7 +17,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const role = parseRole((await searchParams).role);
+  const query = await searchParams;
+  const role = parseRole(query.role);
 
   // The login address for each role, used by the Startup / Mentor switch.
   const roleHrefs = Object.fromEntries(ROLES.map((r) => [r, loginPath(r)])) as Record<Role, string>;
@@ -27,6 +29,8 @@ export default async function LoginPage({
         key={role} // a new role starts a fresh form
         role={role}
         roleHrefs={roleHrefs}
+        googleReady={await googleReady()}
+        passwordSaved={query.password === "saved"}
       />
     </AuthShell>
   );

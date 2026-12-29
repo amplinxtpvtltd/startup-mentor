@@ -3,13 +3,10 @@
  *
  * The status comes from the server: PENDING_APPROVAL, CHANGES_REQUESTED, NOT_APPROVED or ACTIVE. An ACTIVE mentor
  * goes straight to the dashboard and never sees this page. The browser never decides the status.
- *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getApprovalStatus: the status, the reviewer's note and items, and the reason when not approved, from the server.
- *  - clearSignedCopy: DELETE the rejected signed document so Step 6 opens with an empty uploader.
+ * This file is safe for the browser; the page data is loaded on the server in `approval.data.ts`.
  */
-import { notConnected } from "@/lib/backend";
 import type { MentorStep1Draft, MentorStep2Draft, MentorStep3Draft, MentorStep7Draft } from "@/lib/mentor/onboarding";
+import { createClient } from "@/lib/supabase/client";
 
 export type ApprovalState = "pending" | "changes" | "rejected" | "approved";
 export const APPROVAL_STATES: ApprovalState[] = ["pending", "changes", "rejected", "approved"];
@@ -36,15 +33,14 @@ export interface ApprovalData {
   answers: { step1: MentorStep1Draft; step2: MentorStep2Draft; step3: MentorStep3Draft; step7: MentorStep7Draft };
 }
 
-/** Loads the mentor's approval status, the reviewer's note and items, and the reject reason from the server. */
-// Not connected yet: replace with the Supabase call described above.
-export async function getApprovalStatus(): Promise<ApprovalData> {
-  return notConnected("getApprovalStatus");
-}
-
-/** Deletes the rejected signed document so Step 6 opens with an empty uploader. */
-// Not connected yet: replace with the Supabase call described above.
+/** Removes the rejected signed document, so Step 6 opens with an empty uploader. Does nothing when it is already gone. */
 export async function clearSignedCopy(doc: "nda" | "moa"): Promise<void> {
-  void doc;
-  return notConnected("clearSignedCopy");
+  const supabase = createClient();
+  const { data, error } = await supabase.from("mentor_documents").select("storage_path").eq("doc_type", doc).eq("status", "rejected").maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  const { error: clearError } = await supabase.rpc("clear_mentor_document", { p_doc_type: doc });
+  if (clearError) throw clearError;
+  // The file itself. If this fails, only an unused private file stays behind.
+  await supabase.storage.from("mentor-docs").remove([data.storage_path]);
 }

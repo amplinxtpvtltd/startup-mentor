@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { BIO_MAX, BIO_MIN, getSignedCopyUrl, onboardingStepHref, saveOnboardingDraft, submitOnboarding, type MentorStep7Draft, type OnboardingAccount, type OnboardingAnswers } from "@/lib/mentor/onboarding";
-import { DOMAINS, EXPERIENCE, STAGES } from "@/lib/mentor/profile";
+import { currentTime } from "@/lib/datetime";
+import { BIO_MAX, BIO_MIN, getSignedCopyUrl, newestDraft, onboardingStepHref, submitOnboarding, uploadSignedCopy, type MentorStep7Draft, type OnboardingAccount, type OnboardingAnswers } from "@/lib/mentor/onboarding";
+import { DOMAINS, EXPERIENCE, isLinkedIn, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { useAutosave } from "@/lib/useAutosave";
+import { safeStorageUrl } from "@/lib/safeUrl";
 import { useMounted } from "@/lib/useMounted";
+import { isValidPhone } from "@/lib/validation";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
 const TITLE = "Upload & submit";
@@ -21,7 +23,6 @@ const DOCS = [
 ] as const;
 type DocId = (typeof DOCS)[number]["id"];
 
-const saveStep7 = (data: MentorStep7Draft) => saveOnboardingDraft("step7", data);
 const fmtSize = (bytes: number) => (bytes >= 1048576 ? `${Math.round(bytes / 104857.6) / 10} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 const blank = (value: unknown) => value == null || String(value).trim() === "";
 
@@ -34,14 +35,14 @@ interface Problem {
   problems: string[];
 }
 
-/** Same rules as each step's Next. The server runs them again on submit (PRODUCTION). */
-function checkAll(a: Answers, uploads: MentorStep7Draft): Problem[] {
+/** Same rules as each step's Next. The database runs them again on submit. */
+function checkAll(a: Answers, uploads: MentorStep7Draft, hasPhone: boolean): Problem[] {
   const { step1: s1, step2: s2, step3: s3, step5: s5 } = a;
   const bioLength = s2.bio.trim().length;
   const otherOn = s3.domains.includes("other");
   const found = (step: number, label: string, problems: Array<string | false>): Problem => ({ step, label, problems: problems.filter((p): p is string => !!p) });
   return [
-    found(1, "Personal details", [blank(s1.fullName) && "Full name is missing", blank(s1.city) && "City is missing", blank(s1.state) && "State is missing", !blank(s1.linkedin) && !/^https:\/\/(www\.)?linkedin\.com\/.+/i.test(s1.linkedin.trim()) && "LinkedIn link is not valid"]),
+    found(1, "Personal details", [blank(s1.fullName) && "Full name is missing", blank(s1.city) && "City is missing", blank(s1.state) && "State is missing", !blank(s1.linkedin) && !isLinkedIn(s1.linkedin.trim()) && "LinkedIn link is not valid", !hasPhone && !isValidPhone(s1.phoneCountry, s1.phone) && "Phone number is missing"]),
     found(2, "Professional details", [blank(s2.designation) && "Designation is missing", blank(s2.organisation) && "Organisation is missing", blank(s2.experience) && "Years of experience is missing", bioLength < BIO_MIN && `Short bio is too short (${bioLength} of ${BIO_MIN} characters)`, bioLength > BIO_MAX && `Short bio is over ${BIO_MAX} characters`]),
     found(3, "Expertise", [s3.domains.length === 0 && "Choose at least 1 domain", otherOn && s3.otherDomains.length === 0 && "Add at least 1 other domain", s3.skills.length < 3 && "Add at least 3 skills"]),
     found(4, "NDA & MoA downloaded", [!(s5.downloaded.nda && s5.downloaded.moa) && "Download both documents"]),
@@ -70,36 +71,56 @@ export function Step7Form({ account, answers }: { account: OnboardingAccount; an
   return <Step7Editor account={account} answers={answers} />;
 }
 
-function Step7Editor({ account, answers }: { account: OnboardingAccount; answers: OnboardingAnswers }) {
+function Step7Editor({ account, answers: fromServer }: { account: OnboardingAccount; answers: OnboardingAnswers }) {
   const router = useRouter();
+  // The answers of steps 1 to 5, with anything saved since the server sent them.
+  const [answers] = useState<OnboardingAnswers>(() => ({
+    ...fromServer,
+    step1: newestDraft("step1", fromServer.step1),
+    step2: newestDraft("step2", fromServer.step2),
+    step3: newestDraft("step3", fromServer.step3),
+    step5: newestDraft("step5", fromServer.step5),
+  }));
   // The uploads start from what the server has; a newly picked file replaces its entry.
   const [uploads, setUploads] = useState<MentorStep7Draft>(answers.step7);
   // A rejected file per document (for example a .docx picked instead of a PDF).
   const [rejected, setRejected] = useState<Partial<Record<DocId, { name: string; message: string }>>>({});
-  // Which document's preview could not be opened, and whether the last submit failed.
+  // Which document's preview could not be opened, and why the last submit failed.
   const [previewFailed, setPreviewFailed] = useState<DocId | null>(null);
-  const [submitFailed, setSubmitFailed] = useState(false);
+  const [submitProblem, setSubmitProblem] = useState<string | null>(null);
+  // Files on their way to storage right now, and when the last one arrived.
+  const [uploading, setUploading] = useState<Partial<Record<DocId, boolean>>>({});
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [tried, setTried] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const files = useRef<Partial<Record<DocId, File>>>({});
   const summary = useRef<HTMLDivElement>(null);
-  const { saving, savedAt } = useAutosave(saveStep7, uploads);
+  const busy = Object.values(uploading).some(Boolean);
 
-  const results = useMemo(() => checkAll(answers, uploads), [answers, uploads]);
+  const results = useMemo(() => checkAll(answers, uploads, account.phone !== ""), [answers, uploads, account.phone]);
   const items = results.flatMap((r) => r.problems.map((text) => ({ step: r.step, text })));
   const attention = items.length;
   const errorSteps = tried ? [...new Set(items.map((i) => i.step))] : undefined;
 
-  /** Checks a picked file: PDF only (type or ".pdf" name) and up to 10 MB. The server checks again (type sniffing and a virus scan). */
-  function acceptFile(doc: (typeof DOCS)[number], file: File) {
-    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-    if (!isPdf || file.size > MAX_MB * 1048576) {
+  /** Checks a picked file (PDF, up to 10 MB; the storage and the database check it again) and uploads it at once. */
+  async function acceptFile(doc: (typeof DOCS)[number], file: File) {
+    const isPdf = file.type === "application/pdf" || (file.type === "" && /\.pdf$/i.test(file.name));
+    if (!isPdf || file.size === 0 || file.size > MAX_MB * 1048576) {
       setRejected((r) => ({ ...r, [doc.id]: { name: file.name, message: `File must be a PDF up to ${MAX_MB} MB.` } }));
       return;
     }
     setRejected((r) => ({ ...r, [doc.id]: undefined }));
-    files.current[doc.id] = file;
-    setUploads((u) => ({ ...u, [doc.id]: { name: file.name, size: file.size } }));
+    setUploading((u) => ({ ...u, [doc.id]: true }));
+    try {
+      await uploadSignedCopy(doc.id, file);
+      files.current[doc.id] = file;
+      setUploads((u) => ({ ...u, [doc.id]: { name: file.name, size: file.size } }));
+      setSavedAt(currentTime());
+    } catch {
+      setRejected((r) => ({ ...r, [doc.id]: { name: file.name, message: "Upload failed. Check your connection and try again." } }));
+    } finally {
+      setUploading((u) => ({ ...u, [doc.id]: false }));
+    }
   }
 
   /** Preview: opens a file picked in this session from the browser, or an uploaded one through a short-lived signed link. */
@@ -112,10 +133,16 @@ function Step7Editor({ account, answers }: { account: OnboardingAccount; answers
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       return;
     }
+    // The tab is opened in the click itself; browsers block a tab that opens after waiting for the server.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
     try {
-      window.open(await getSignedCopyUrl(doc.id), "_blank", "noopener");
+      const url = safeStorageUrl(await getSignedCopyUrl(doc.id));
+      if (!url || !tab) throw new Error("No safe link or tab");
+      tab.location.replace(url);
     } catch {
-      setPreviewFailed(doc.id); // no link: say so under the document instead of failing silently
+      tab?.close();
+      setPreviewFailed(doc.id); // say so under the document instead of failing silently
     }
   }
 
@@ -129,13 +156,15 @@ function Step7Editor({ account, answers }: { account: OnboardingAccount; answers
       return;
     }
     setSubmitting(true);
-    setSubmitFailed(false);
+    setSubmitProblem(null);
     try {
-      await submitOnboarding();
-      router.push(mentorRoutes.approvalStatus);
+      const problem = await submitOnboarding();
+      if (!problem) return router.push(mentorRoutes.approvalStatus);
+      setSubmitProblem(problem);
+      setSubmitting(false);
     } catch {
       // The server did not accept it: stay on this page and show a message with the button ready to try again.
-      setSubmitFailed(true);
+      setSubmitProblem("Couldn't submit your onboarding. Check your connection and try again.");
       setSubmitting(false);
     }
   }
@@ -144,7 +173,7 @@ function Step7Editor({ account, answers }: { account: OnboardingAccount; answers
   const domains = [...s3.domains.filter((d) => d !== "other").map((d) => (DOMAINS as Record<string, string>)[d] ?? d), ...(s3.domains.includes("other") ? s3.otherDomains : [])];
   const stages = s3.stages.map((s) => (STAGES as Record<string, string>)[s] ?? s);
   const reviewRows: Array<{ step: number; icon: string; title: string; main: string; sub: string }> = [
-    { step: 1, icon: "badge", title: "Personal details", main: s1.fullName || "Name missing", sub: [account.phone, account.email, [s1.city, s1.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") },
+    { step: 1, icon: "badge", title: "Personal details", main: s1.fullName || "Name missing", sub: [account.phone || [s1.phoneCountry, s1.phone].filter(() => s1.phone).join(" "), account.email, [s1.city, s1.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") },
     { step: 2, icon: "work", title: "Professional details", main: [s2.designation, s2.organisation].filter(Boolean).join(", ") || "Not filled", sub: [EXPERIENCE[s2.experience] ? `${EXPERIENCE[s2.experience]} experience` : "", s2.bio ? `Bio: ${s2.bio.length} characters` : "No bio"].filter(Boolean).join(" · ") },
     { step: 3, icon: "psychology", title: "Expertise", main: domains.join(", ") || "No domains chosen", sub: [`${s3.skills.length} skills${s3.skills.length ? `: ${s3.skills.join(", ")}` : ""}`, stages.length ? `Stages: ${stages.join(", ")}` : ""].filter(Boolean).join(" · ") },
   ];
@@ -185,15 +214,15 @@ function Step7Editor({ account, answers }: { account: OnboardingAccount; answers
     ) : null;
 
   // Shown when the server did not accept the submit.
-  const submitError = submitFailed ? (
+  const submitError = submitProblem ? (
     <div role="alert" className="p-4 rounded-xl bg-error-container/60 flex items-center gap-2.5">
       <Icon name="error" size={20} filled className="text-status-error shrink-0" />
-      <p className="text-label-md text-status-error">Couldn&apos;t submit your onboarding. Check your connection and try again.</p>
+      <p className="text-label-md text-status-error">{submitProblem}</p>
     </div>
   ) : null;
 
   return (
-    <MentorWizardFrame step={6} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} bare wide errorSteps={errorSteps} backHref={onboardingStepHref(5)} nextContent={submitContent} nextBusy={submitting} onNext={handleSubmit} above={<>{summaryBox}{submitError}</>}>
+    <MentorWizardFrame step={6} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={busy} savedAt={savedAt} bare wide errorSteps={errorSteps} backHref={onboardingStepHref(5)} nextContent={submitContent} nextBusy={submitting || busy} onNext={handleSubmit} above={<>{summaryBox}{submitError}</>}>
       {/* Uploads + review (8 columns) and the submit checklist (4 columns); stacked on phones */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-5">
@@ -204,7 +233,7 @@ function Step7Editor({ account, answers }: { account: OnboardingAccount; answers
             <p className="text-body-sm text-text-caption mt-0.5 mb-4">PDF only, up to 10 MB each.</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {DOCS.map((doc) => (
-                <UploadCard key={doc.id} doc={doc} uploaded={uploads[doc.id]} rejected={rejected[doc.id]} onPick={(file) => acceptFile(doc, file)} onPreview={() => void preview(doc)} previewFailed={previewFailed === doc.id} />
+                <UploadCard key={doc.id} doc={doc} uploaded={uploads[doc.id]} rejected={rejected[doc.id]} uploading={uploading[doc.id] === true} onPick={(file) => void acceptFile(doc, file)} onPreview={() => void preview(doc)} previewFailed={previewFailed === doc.id} />
               ))}
             </div>
           </section>
@@ -274,7 +303,7 @@ function Step7Editor({ account, answers }: { account: OnboardingAccount; answers
 }
 
 /** One upload box: empty (Upload PDF), uploaded (name, size, Preview / Replace) or rejected (red, with the reason). */
-function UploadCard({ doc, uploaded: up, rejected: err, onPick, onPreview, previewFailed }: { doc: (typeof DOCS)[number]; uploaded: MentorStep7Draft[DocId]; rejected?: { name: string; message: string }; onPick: (file: File) => void; onPreview: () => void; previewFailed: boolean }) {
+function UploadCard({ doc, uploaded: up, rejected: err, uploading, onPick, onPreview, previewFailed }: { doc: (typeof DOCS)[number]; uploaded: MentorStep7Draft[DocId]; rejected?: { name: string; message: string }; uploading: boolean; onPick: (file: File) => void; onPreview: () => void; previewFailed: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div id={`upload-${doc.id}`} className={`rounded-xl p-4 flex flex-col gap-3 ${err ? "bg-error-container/20 border border-status-error" : "bg-surface-container-low border border-transparent"}`}>
@@ -303,7 +332,12 @@ function UploadCard({ doc, uploaded: up, rejected: err, onPick, onPreview, previ
         </p>
       )}
       <div className="flex items-center justify-end gap-2">
-        {up && !err ? (
+        {uploading ? (
+          <span role="status" className="h-9 px-3 text-label-md text-text-caption inline-flex items-center gap-1.5">
+            <Icon name="progress_activity" size={18} className="animate-spin" />
+            Uploading…
+          </span>
+        ) : up && !err ? (
           <>
             <ActionButton label="Preview" icon="visibility" className="text-primary-container hover:bg-white" aria={`Preview ${doc.label}`} onClick={onPreview} />
             <ActionButton label="Replace" icon="swap_horiz" className="text-on-surface-variant hover:bg-white" aria={`Replace ${doc.label}`} onClick={() => input.current?.click()} />

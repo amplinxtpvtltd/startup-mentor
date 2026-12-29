@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { PhoneField } from "@/components/ui/PhoneField";
 import { isLinkedIn } from "@/lib/mentor/profile";
-import { saveOnboardingDraft, EMPTY_STEP1, PHOTO_MAX_BYTES, PHOTO_TYPES, type MentorStep1Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
+import { EMPTY_STEP1, newestDraft, PHOTO_MAX_BYTES, PHOTO_TYPES, saveMentorPhoto, saveOnboardingDraft, type MentorStep1Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { STATES } from "@/lib/startup/options";
 import { useAutosave } from "@/lib/useAutosave";
 import { useMounted } from "@/lib/useMounted";
+import { isValidPhone } from "@/lib/validation";
 import { MentorWizardFrame } from "./MentorWizardFrame";
 
 const saveStep1 = (data: MentorStep1Draft) => saveOnboardingDraft("step1", data);
@@ -21,10 +23,14 @@ function initialsOf(name: string): string {
   return ((parts[0] ?? "").charAt(0) + (parts.length > 1 ? (parts[parts.length - 1] ?? "").charAt(0) : "")).toUpperCase() || "?";
 }
 
-type Errors = { fullName?: boolean; city?: boolean; state?: boolean; linkedin?: boolean; photo?: boolean };
+type Errors = { fullName?: boolean; city?: boolean; state?: boolean; linkedin?: boolean; phone?: boolean; photo?: string };
 
-/** Step 1 of the Mentor onboarding: Personal details (Mentor PRD M-09). */
-export function Step1Form({ account, serverDraft }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null }) {
+/**
+ * Step 1 of the Mentor onboarding: Personal details (Mentor PRD M-09).
+ * A mentor who signed up typed a phone number there, so it is read-only. A mentor who accepted an invitation has
+ * none yet and types it here. `savedPhotoUrl` is a short-lived link to the photo saved earlier.
+ */
+export function Step1Form({ account, serverDraft, savedPhotoUrl }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null; savedPhotoUrl: string | null }) {
   const mounted = useMounted();
   if (!mounted) {
     return (
@@ -33,18 +39,19 @@ export function Step1Form({ account, serverDraft }: { account: OnboardingAccount
       </MentorWizardFrame>
     );
   }
-  return <Step1Editor account={account} serverDraft={serverDraft} />;
+  return <Step1Editor account={account} serverDraft={serverDraft} savedPhotoUrl={savedPhotoUrl} />;
 }
 
-function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null }) {
+function Step1Editor({ account, serverDraft, savedPhotoUrl }: { account: OnboardingAccount; serverDraft: MentorStep1Draft | null; savedPhotoUrl: string | null }) {
   const router = useRouter();
   // Start from the draft the server sent; otherwise empty, with the name from the signed-in account.
-  const [form, setForm] = useState<MentorStep1Draft>(() => serverDraft ?? { ...EMPTY_STEP1, fullName: account.fullName });
+  const [form, setForm] = useState<MentorStep1Draft>(() => newestDraft("step1", serverDraft) ?? { ...EMPTY_STEP1, fullName: account.fullName });
   const [errors, setErrors] = useState<Errors>({});
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const { saving, savedAt } = useAutosave(saveStep1, form);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(savedPhotoUrl);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const { saving, savedAt, failed, saveNow } = useAutosave(saveStep1, form);
   const photoInput = useRef<HTMLInputElement>(null);
-  const photoUpload = useRef<HTMLButtonElement>(null);
   const urlRef = useRef<string | null>(null);
 
   // Free the temporary photo link when the screen closes.
@@ -55,33 +62,56 @@ function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; ser
     [],
   );
 
-  const errorCount = Object.values(errors).filter(Boolean).length;
-  const clear = (key: keyof Errors) => setErrors((current) => ({ ...current, [key]: false }));
+  const errorCount = Object.entries(errors).filter(([key, on]) => on && key !== "photo").length;
+  const clear = (key: keyof Errors) => setErrors((current) => ({ ...current, [key]: undefined }));
 
   function change<K extends keyof MentorStep1Draft>(key: K, value: MentorStep1Draft[K], errorKey: keyof Errors) {
     setForm((current) => ({ ...current, [key]: value }));
     if (errors[errorKey]) clear(errorKey);
   }
 
-  /** Optional photo: PNG or JPG up to 2 MB. A wrong file is flagged and not kept. */
-  function pickPhoto(file: File | undefined) {
+  /** Optional photo: PNG or JPG up to 2 MB. It is uploaded to private storage as soon as it is picked. */
+  async function pickPhoto(file: File | undefined) {
+    if (photoInput.current) photoInput.current.value = ""; // the same file can be picked again
     if (!file) return;
     if (!PHOTO_TYPES.includes(file.type) || file.size > PHOTO_MAX_BYTES) {
-      if (photoInput.current) photoInput.current.value = "";
-      setErrors((current) => ({ ...current, photo: true }));
+      setErrors((current) => ({ ...current, photo: "File must be PNG or JPG up to 2 MB." }));
       return;
     }
     clear("photo");
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    urlRef.current = URL.createObjectURL(file); // local preview only; production uploads to private storage
-    setPhotoUrl(urlRef.current);
+    setPhotoBusy(true);
+    try {
+      await saveMentorPhoto(file);
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      urlRef.current = URL.createObjectURL(file); // shown from the picked file, no download needed
+      setPhotoUrl(urlRef.current);
+    } catch {
+      setErrors((current) => ({ ...current, photo: "We couldn't upload your photo. Try again." }));
+    } finally {
+      setPhotoBusy(false);
+    }
   }
 
-  function removePhoto() {
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    urlRef.current = null;
-    if (photoInput.current) photoInput.current.value = "";
-    setPhotoUrl(null);
+  async function removePhoto() {
+    setPhotoBusy(true);
+    try {
+      await saveMentorPhoto(null);
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      urlRef.current = null;
+      setPhotoUrl(null);
+      clear("photo");
+    } catch {
+      setErrors((current) => ({ ...current, photo: "We couldn't remove your photo. Try again." }));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  /** All answers are fine: save them, then open step 2. When saving fails the mentor stays here and sees the warning. */
+  async function goNext() {
+    setLeaving(true);
+    if (await saveNow()) router.push(mentorRoutes.onboardingStep(2));
+    else setLeaving(false);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -89,26 +119,26 @@ function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; ser
     const linkedin = form.linkedin.trim();
     const found: Errors = {
       fullName: form.fullName.trim().length < 2,
-      city: form.city.trim() === "",
+      city: form.city.trim().length < 2,
       state: !form.state,
       linkedin: linkedin !== "" && !isLinkedIn(linkedin),
-      photo: errors.photo === true, // keep a wrong photo flagged until it is fixed or removed
+      phone: !account.phone && !isValidPhone(form.phoneCountry, form.phone),
     };
     setErrors(found);
     if (!Object.values(found).some(Boolean)) {
-      router.push(mentorRoutes.onboardingStep(2));
+      void goNext(); // the photo is optional: a failed upload does not stop anybody
       return;
     }
     requestAnimationFrame(() => {
       const first = document.querySelector<HTMLElement>('[aria-invalid="true"]');
       if (!first) return;
-      (first.id === "avatar" ? photoUpload.current : first)?.focus();
+      first.focus();
       first.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   }
 
   return (
-    <MentorWizardFrame step={1} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} errorCount={errorCount}>
+    <MentorWizardFrame step={1} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} failed={failed} saveNow={saveNow} nextBusy={leaving} errorCount={errorCount}>
       <form id="step-form" onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8">
           {/* Left column (larger screens) / top (phones): photo */}
@@ -116,30 +146,30 @@ function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; ser
             <span id="photo-label" className="hidden md:block text-label-md text-on-surface">
               Photo <span className="text-body-sm text-text-caption font-normal">(optional)</span>
             </span>
-            <input ref={photoInput} id="photo-input" type="file" accept="image/png,image/jpeg" className="sr-only" aria-labelledby="photo-label" aria-describedby="photo-hint photo-error" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+            <input ref={photoInput} id="photo-input" type="file" accept="image/png,image/jpeg" className="sr-only" aria-labelledby="photo-label" aria-describedby="photo-hint photo-error" onChange={(e) => void pickPhoto(e.target.files?.[0])} />
             {/* Avatar: initials until a photo is picked; the camera button opens the file picker */}
             <div className="relative shrink-0">
-              <div id="avatar" aria-invalid={errors.photo ? true : undefined} className={`w-16 h-16 md:w-28 md:h-28 rounded-full bg-linear-to-br from-surface-container-high to-[#acedfa] flex items-center justify-center overflow-hidden shadow-sm ${errors.photo ? "shadow-[0_0_0_2px_#DC2626]" : ""}`}>
+              <div className={`w-16 h-16 md:w-28 md:h-28 rounded-full bg-linear-to-br from-surface-container-high to-[#acedfa] flex items-center justify-center overflow-hidden shadow-sm ${errors.photo ? "shadow-[0_0_0_2px_#DC2626]" : ""}`}>
                 {photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a local preview link; next/image cannot optimise it
+                  // eslint-disable-next-line @next/next/no-img-element -- a local preview or a short-lived signed link; next/image cannot optimise it
                   <img src={photoUrl} alt="Your photo" className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-[22px] md:text-[36px] font-bold text-primary select-none">{initialsOf(form.fullName)}</span>
                 )}
               </div>
-              <button type="button" aria-label="Upload photo" onClick={() => photoInput.current?.click()} className="absolute -bottom-1 -right-1 md:bottom-1 md:right-1 w-7 h-7 md:w-8 md:h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-md hover:bg-primary-hover">
+              <button type="button" aria-label="Upload photo" disabled={photoBusy} onClick={() => photoInput.current?.click()} className="absolute -bottom-1 -right-1 md:bottom-1 md:right-1 w-7 h-7 md:w-8 md:h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-md hover:bg-primary-hover">
                 <span className="md:hidden"><Icon name="photo_camera" size={16} /></span>
                 <span className="hidden md:inline"><Icon name="photo_camera" size={18} /></span>
               </button>
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-3">
-                <button ref={photoUpload} type="button" onClick={() => photoInput.current?.click()} className="inline-flex items-center gap-1 text-label-md text-primary-container hover:text-primary hover:underline">
-                  <Icon name="upload" size={16} />
-                  <span>{photoUrl ? "Change photo" : "Upload photo"}</span>
+                <button type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()} className="inline-flex items-center gap-1 text-label-md text-primary-container hover:text-primary hover:underline disabled:opacity-60">
+                  <Icon name={photoBusy ? "progress_activity" : "upload"} size={16} className={photoBusy ? "animate-spin" : ""} />
+                  <span aria-live="polite">{photoBusy ? "Saving photo…" : photoUrl ? "Change photo" : "Upload photo"}</span>
                 </button>
-                {photoUrl && (
-                  <button type="button" onClick={removePhoto} className="text-label-md text-text-caption hover:text-status-error hover:underline">
+                {photoUrl && !photoBusy && (
+                  <button type="button" onClick={() => void removePhoto()} className="text-label-md text-text-caption hover:text-status-error hover:underline">
                     Remove
                   </button>
                 )}
@@ -148,7 +178,7 @@ function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; ser
               {errors.photo && (
                 <p id="photo-error" className="text-body-sm text-status-error mt-1 flex items-center gap-1">
                   <Icon name="error" size={14} filled />
-                  <span>File must be PNG or JPG up to 2 MB.</span>
+                  <span>{errors.photo}</span>
                 </p>
               )}
             </div>
@@ -200,25 +230,39 @@ function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; ser
               </div>
             </div>
 
-            {/* Phone: verified at signup (M-05), read-only here */}
+            {/* Phone: typed at signup and read-only here, or asked now when the account has none (invited mentors) */}
+            {!account.phone ? (
+              <PhoneField
+                label="Phone *"
+                countryCode={form.phoneCountry}
+                phone={form.phone}
+                onCountryCodeChange={(value) => change("phoneCountry", value, "phone")}
+                onPhoneChange={(value) => change("phone", value, "phone")}
+                error={errors.phone ? (form.phoneCountry === "+91" ? "Enter a 10-digit mobile number." : "Enter a valid phone number.") : undefined}
+                hint="Only AmpliNxt sees your phone number, never the startups."
+              />
+            ) : (
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label htmlFor="phone" className="text-label-md text-on-surface">
                   Phone
                 </label>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-success/10 text-status-success text-label-sm">
-                  <Icon name="check_circle" size={14} filled />
-                  Verified
-                </span>
+                {account.phoneVerified && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-success/10 text-status-success text-label-sm">
+                    <Icon name="check_circle" size={14} filled />
+                    Verified
+                  </span>
+                )}
               </div>
               <div className="relative">
                 <input id="phone" name="phone" type="tel" className="field pr-11! text-on-surface-variant" readOnly aria-describedby="phone-hint" value={account.phone} />
                 <Icon name="lock" size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-caption pointer-events-none" />
               </div>
               <p id="phone-hint" className="text-body-sm text-text-caption mt-1.5">
-                Verified at signup. Contact AmpliNxt to change it.
+                {account.phoneVerified ? "Verified at signup." : "From your signup."} Contact AmpliNxt to change it.
               </p>
             </div>
+            )}
 
             {/* LinkedIn profile: optional. If filled, it must be an https linkedin.com link. */}
             <div>
@@ -228,7 +272,7 @@ function Step1Editor({ account, serverDraft }: { account: OnboardingAccount; ser
               <input id="linkedin" name="linkedin" type="url" className="field" maxLength={200} placeholder="https://www.linkedin.com/in/your-name" aria-describedby="linkedin-error" aria-invalid={errors.linkedin ? true : undefined} value={form.linkedin} onChange={(e) => change("linkedin", e.target.value, "linkedin")} />
               {errors.linkedin && (
                 <p id="linkedin-error" className="text-body-sm text-status-error mt-1.5">
-                  Enter a link that starts with https://
+                  Enter a link like https://www.linkedin.com/in/your-name
                 </p>
               )}
             </div>

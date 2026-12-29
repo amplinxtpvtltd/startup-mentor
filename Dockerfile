@@ -32,8 +32,11 @@ COPY --chown=node:node . .
 #    Only browser-safe values here (URL, publishable key). Never a secret key.
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+# Address behind "Contact support". Empty = the link is hidden.
+ARG NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL=
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
+    NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL=$NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL
 
 # 6. Build the app. next.config.ts uses "standalone", which makes a small server
 #    in .next/standalone. That server needs the static files next to it,

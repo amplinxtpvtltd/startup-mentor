@@ -3,17 +3,11 @@
  * An onboarded startup registers for sessions, joins them online, and sees its
  * attendance afterwards.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getBootCamp: `bootcamp_sessions` (seats, speaker, time, status for this startup) and
- *    `bootcamp_registrations` (the startup's own rows; RLS). Attendance comes from the Join log.
- *  - registerForSession: server function that checks the seat count and creates the registration in ONE
- *    transaction, so two startups cannot take the last seat. It returns the new status.
- *  - joinWaitlist: same, for a full session; AmpliNxt emails when a seat opens.
- *  - The meeting link (`joinUrl`) is sent only for sessions the startup registered for, and the Join button
- *    opens it only from 15 minutes before the start until the end.
- *  - Slides are private files served through short-lived signed links (System Design §8).
+ * This file is safe for the browser: types, helpers and the actions a button calls.
+ * The page data is loaded on the server in `bootcamp.data.ts`.
+ * Seats are counted inside a database lock, so two startups cannot take the last one.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
 
 /**
  * open        seats left, can register
@@ -35,7 +29,7 @@ export interface UpcomingSession {
   seatsLeft: number;
   capacity: number;
   status: SessionStatus;
-  /** Meeting link. Production sends it only for registered sessions. */
+  /** Meeting link, sent only when registered and from 15 minutes before the start; "" otherwise. */
   joinUrl: string;
 }
 
@@ -48,6 +42,8 @@ export interface PastSession {
   at: number;
   minutes: number;
   attended: boolean;
+  /** True when AmpliNxt uploaded slides for it (the Slides button shows only then). */
+  hasSlides: boolean;
 }
 
 export interface BootCampData {
@@ -57,33 +53,27 @@ export interface BootCampData {
   past: PastSession[];
 }
 
-// Not connected yet: replace with the Supabase call described above.
-export async function getBootCamp(): Promise<BootCampData> {
-  return notConnected("getBootCamp");
-}
-
-/** Signs the startup up for a session (takes one seat). */
-// Not connected yet: replace with the Supabase call described above.
+/** Signs the startup up for a session (takes one seat). Fails when the session is full or has started. */
 export async function registerForSession(id: string): Promise<void> {
-  void id;
-  return notConnected("registerForSession");
+  const { error } = await createClient().rpc("register_bootcamp_session", { p_session_id: id });
+  if (error) throw error;
 }
 
 /** Puts the startup on the waitlist of a full session. */
-// Not connected yet: replace with the Supabase call described above.
 export async function joinSessionWaitlist(id: string): Promise<void> {
-  void id;
-  return notConnected("joinSessionWaitlist");
+  const { error } = await createClient().rpc("join_bootcamp_waitlist", { p_session_id: id });
+  if (error) throw error;
 }
 
-/**
- * Short-lived signed link to the slide deck of a session the startup attended (private storage).
- * The Slides button calls this and opens the link; it fails into the screen's error message until connected.
- */
-// Not connected yet: replace with the Supabase call described above.
+/** Signed link (5 minutes) to the slides of a session the startup attended. The database checks the attendance. */
 export async function getSessionSlidesUrl(sessionId: string): Promise<string> {
-  void sessionId;
-  return notConnected("getSessionSlidesUrl");
+  const supabase = createClient();
+  const { data: path, error } = await supabase.rpc("my_bootcamp_slides_path", { p_session_id: sessionId });
+  if (error) throw error;
+  if (!path) throw new Error("no_slides");
+  const { data, error: linkError } = await supabase.storage.from("bootcamp-slides").createSignedUrl(path, 300);
+  if (linkError) throw linkError;
+  return data.signedUrl;
 }
 
 /** End of a session (milliseconds). */

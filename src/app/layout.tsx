@@ -30,17 +30,6 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={plusJakarta.variable}>
-      <head>
-        {/* Material Symbols icon font (same icons as the prototype).
-            TODO before go-live: self-host this font so no browser calls Google. */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- icon font, not a text font */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-        />
-      </head>
       <body className="bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
         {children}
       </body>

@@ -2,19 +2,12 @@
  * Application & Selection data (Startup PRD S-10): status history, selection
  * rounds, final decision and the application summary.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getApplication(): reads the startup's `applications` row, its `status_events`
- *    (timeline), `selection_rounds` and `decisions`. The server returns only the
- *    view for the signed-in startup's access state. The page shows `views[stage]`
- *    for the stage its access state maps to, so every stage must be present.
- *  - confirmAttendance(roundId): RPC that sets `round_attendance.confirmed_at`.
- *    The server rejects it for a round that is not scheduled or not yours.
- *  - The Join link is sent by the server only from 15 minutes before the start;
- *    the browser check below is for the button state only.
- *  - Reference ID and dates come from the server, never from the browser.
+ * This file is safe for the browser: types, labels and the actions a button calls.
+ * The page data is loaded on the server in `application.data.ts`.
+ * The Join link reaches the browser only from 15 minutes before the start (database view).
  */
 import type { StartupAccess } from "@/lib/portal/types";
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
 
 /** The 3 looks of the page. Early access states (submitted, under review, shortlisted) share the first one. */
 export type ApplicationStage = "pending" | "selected" | "onboarded";
@@ -55,10 +48,14 @@ export interface Decision {
   at: number;
   /** Not selected: earliest date the startup may apply again (ms). */
   reapplyAt?: number;
+  /** What AmpliNxt wrote: the reason (not selected) or a note (selected, waitlisted). */
+  reason?: string;
 }
 
 export interface ApplicationView {
   timeline: TimelineStep[];
+  /** What AmpliNxt still needs ("Please upload: GST certificate."). Set only while documents are requested. */
+  documentsNote?: string;
   rounds: SelectionRound[];
   decision: Decision | null;
 }
@@ -85,18 +82,10 @@ export interface ApplicationData {
   summary: ApplicationSummary;
 }
 
-/** Loads the application page data. `now` is the moment the page is built (the browser gets it back as `data.now`, so both agree on "today"). */
-// Not connected yet: replace with the Supabase call described above.
-export async function getApplication(now: number = Date.now()): Promise<ApplicationData> {
-  void now;
-  return notConnected("getApplication");
-}
-
-/** Saves "I will attend" for a round. */
-// Not connected yet: replace with the Supabase call described above.
+/** Saves "I will attend" for a round. The database refuses a round that is not this startup's or already started. */
 export async function confirmAttendance(roundId: string): Promise<void> {
-  void roundId;
-  return notConnected("confirmAttendance");
+  const { error } = await createClient().rpc("confirm_round_attendance", { p_round_id: roundId });
+  if (error) throw error;
 }
 
 /** Readable names for the registration answers (same lists as registration step 3). Update both together. */

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { EMPTY_STEP3, saveOnboardingDraft, type MentorStep3Draft } from "@/lib/mentor/onboarding";
+import { EMPTY_STEP3, newestDraft, saveOnboardingDraft, type MentorStep3Draft } from "@/lib/mentor/onboarding";
 import { DOMAINS, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { useAutosave } from "@/lib/useAutosave";
@@ -61,13 +61,14 @@ function Chip({ name, id, label, checked, onChange }: { name: string; id: string
 
 function Step3Editor({ serverDraft }: { serverDraft: MentorStep3Draft | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<MentorStep3Draft>(() => serverDraft ?? EMPTY_STEP3);
+  const [form, setForm] = useState<MentorStep3Draft>(() => newestDraft("step3", serverDraft) ?? EMPTY_STEP3);
   const [errors, setErrors] = useState<Errors>({});
   const [skillText, setSkillText] = useState("");
   const [otherText, setOtherText] = useState("");
   const [otherMessage, setOtherMessage] = useState("Add at least 1 other domain.");
   const [skillsMessage, setSkillsMessage] = useState("Add at least 3 skills.");
-  const { saving, savedAt } = useAutosave(saveStep3, form);
+  const [leaving, setLeaving] = useState(false);
+  const { saving, savedAt, failed, saveNow } = useAutosave(saveStep3, form);
   const skillInput = useRef<HTMLInputElement>(null);
   const otherInput = useRef<HTMLInputElement>(null);
 
@@ -139,6 +140,13 @@ function Step3Editor({ serverDraft }: { serverDraft: MentorStep3Draft | null }) 
     requestAnimationFrame(() => otherInput.current?.focus());
   }
 
+  /** All answers are fine: save them, then open step 4. When saving fails the mentor stays here and sees the warning. */
+  async function goNext(latest: MentorStep3Draft) {
+    setLeaving(true);
+    if (await saveNow(latest)) router.push(mentorRoutes.onboardingStep(5));
+    else setLeaving(false);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // Keep a half-typed other domain and a half-typed skill: they count.
@@ -147,7 +155,8 @@ function Step3Editor({ serverDraft }: { serverDraft: MentorStep3Draft | null }) 
     const skills = skillText.trim() ? withSkill(form.skills, skillText) : form.skills;
     if (skillText.trim()) setSkillText("");
     if (otherOn && otherText.trim()) setOtherText("");
-    setForm({ ...form, otherDomains, skills });
+    const latest = { ...form, otherDomains, skills };
+    setForm(latest);
 
     const found: Errors = {
       domains: form.domains.length === 0,
@@ -158,7 +167,7 @@ function Step3Editor({ serverDraft }: { serverDraft: MentorStep3Draft | null }) 
     if (found.skills) setSkillsMessage(skills.length ? `Add at least 3 skills (${skills.length} of 3 added).` : "Add at least 3 skills.");
     setErrors(found);
     if (!Object.values(found).some(Boolean)) {
-      router.push(mentorRoutes.onboardingStep(5));
+      void goNext(latest);
       return;
     }
     requestAnimationFrame(() => {
@@ -169,7 +178,7 @@ function Step3Editor({ serverDraft }: { serverDraft: MentorStep3Draft | null }) 
   }
 
   return (
-    <MentorWizardFrame step={3} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} errorCount={errorCount} backHref={mentorRoutes.onboardingStep(2)}>
+    <MentorWizardFrame step={3} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} failed={failed} saveNow={saveNow} nextBusy={leaving} errorCount={errorCount} backHref={mentorRoutes.onboardingStep(2)}>
       <form id="step-form" onSubmit={handleSubmit} noValidate className="space-y-6">
         {/* 1. Innovation domains (multi-select chips, at least 1) */}
         <fieldset id="domains" aria-invalid={errors.domains ? true : undefined} className={`-mx-2 px-2 py-2 ${errors.domains ? "bg-error-container/25 rounded-xl" : ""}`} aria-describedby="domains-hint domains-error">

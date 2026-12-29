@@ -29,7 +29,7 @@ export interface FindStartupsParams {
   stage?: string;
   category?: string;
   city?: string;
-  help?: string;
+  domains?: string;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -357,7 +357,7 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
                           <p className="mt-2.5 text-body-sm text-text-caption">{`${s.category} · ${s.city}`}</p>
                           <p className="mt-1.5 text-body-md text-on-surface line-clamp-2">{s.summary}</p>
                           <div className="mt-3 flex flex-wrap gap-1.5">
-                            {s.help.slice(0, 3).map((h) => (
+                            {s.domains.slice(0, 3).map((h) => (
                               <span key={h} className="px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant text-label-sm">
                                 {h}
                               </span>

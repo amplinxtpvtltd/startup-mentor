@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { BIO_MAX, BIO_MIN, EMPTY_STEP2, saveOnboardingDraft, type MentorStep2Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
+import { BIO_MAX, BIO_MIN, EMPTY_STEP2, newestDraft, saveOnboardingDraft, type MentorStep2Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
 import { EXPERIENCE } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { useAutosave } from "@/lib/useAutosave";
@@ -33,9 +33,10 @@ function Step2Editor({ account, serverDraft }: { account: OnboardingAccount; ser
   const router = useRouter();
   // The organisation the mentor signed up with (a company e-mail), filled in for them.
   const signupOrg = account.organisation;
-  const [form, setForm] = useState<MentorStep2Draft>(() => serverDraft ?? { ...EMPTY_STEP2, organisation: signupOrg });
+  const [form, setForm] = useState<MentorStep2Draft>(() => newestDraft("step2", serverDraft) ?? { ...EMPTY_STEP2, organisation: signupOrg });
   const [errors, setErrors] = useState<Errors>({});
-  const { saving, savedAt } = useAutosave(saveStep2, form);
+  const [leaving, setLeaving] = useState(false);
+  const { saving, savedAt, failed, saveNow } = useAutosave(saveStep2, form);
   const errorCount = Object.values(errors).filter(Boolean).length;
 
   /** Editing a field: its error clears once it is valid (the bio: once it reaches 100 characters). */
@@ -46,6 +47,13 @@ function Step2Editor({ account, serverDraft }: { account: OnboardingAccount; ser
       const stillBad = key === "bio" ? text.length < BIO_MIN : text === "";
       if (!stillBad) setErrors((current) => ({ ...current, [key]: false }));
     }
+  }
+
+  /** All answers are fine: save them, then open step 3. When saving fails the mentor stays here and sees the warning. */
+  async function goNext() {
+    setLeaving(true);
+    if (await saveNow()) router.push(mentorRoutes.onboardingStep(3));
+    else setLeaving(false);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -59,7 +67,7 @@ function Step2Editor({ account, serverDraft }: { account: OnboardingAccount; ser
     };
     setErrors(found);
     if (!Object.values(found).some(Boolean)) {
-      router.push(mentorRoutes.onboardingStep(3));
+      void goNext();
       return;
     }
     requestAnimationFrame(() => {
@@ -70,7 +78,7 @@ function Step2Editor({ account, serverDraft }: { account: OnboardingAccount; ser
   }
 
   return (
-    <MentorWizardFrame step={2} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} errorCount={errorCount} backHref={mentorRoutes.onboardingStep(1)}>
+    <MentorWizardFrame step={2} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={saving} savedAt={savedAt} failed={failed} saveNow={saveNow} nextBusy={leaving} errorCount={errorCount} backHref={mentorRoutes.onboardingStep(1)}>
       <form id="step-form" onSubmit={handleSubmit} noValidate className="space-y-5">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>

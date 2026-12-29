@@ -1,25 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { AddToCalendar } from "@/components/mentor/AddToCalendar";
 import { MINUTE } from "@/lib/datetime";
 import { getStartupDeckUrl } from "@/lib/mentor/api";
 import { MENTOR_SUPPORT_EMAIL } from "@/lib/mentor/config";
-import { formatClock, formatDateGb } from "@/lib/mentor/format";
+import { formatClock, formatDateGb, sameDayIst } from "@/lib/mentor/format";
 import type { RequestDetail, RequestStatus } from "@/lib/mentor/request";
+import { JOIN_EARLY, useSessionClock } from "@/lib/mentor/useSessionClock";
 import { mentorRoutes } from "@/lib/portal/routes";
-import { safeHttpsUrl } from "@/lib/safeUrl";
+import { useMentorSession } from "@/lib/portal/session-context";
+import { safeHttpsUrl, safeStorageUrl } from "@/lib/safeUrl";
 
-/** Join turns on this long before the start (PRD M-19). */
-const JOIN_EARLY = 15 * MINUTE;
 const TZ = "Asia/Kolkata";
 
 /** "Tue, 8 Dec, 10:30 AM IST" */
 const formatWhenFull = (ms: number) =>
   `${new Date(ms).toLocaleDateString("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" })}, ${formatClock(ms)} IST`;
+
+/** "1.8 MB" or "240 KB" */
+const fileSize = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 /** Badge text and colours for each status. */
 const BADGE: Record<RequestStatus, [string, string]> = {
@@ -37,13 +39,8 @@ const BADGE: Record<RequestStatus, [string, string]> = {
 export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
   const { assignment: a, startup: s, profile: p, status } = detail;
   const { showToast } = useToast();
-  const [now, setNow] = useState(detail.now);
-
-  // Refresh every 30 s so Join turns on by itself 15 minutes before the start.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useSessionClock(detail.now, detail.sessions); // Join turns on by itself 15 minutes before the start
+  const readOnly = useMentorSession().access === "ended"; // no new notes after the association has ended
 
   // The sessions come from the server with their notes state ("Notes added" / "Notes needed").
   const sessions = detail.sessions;
@@ -53,15 +50,18 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
   const closed = status === "ended" || status === "withdrawn";
 
   /**
-   * Opens the pitch deck in a new tab through a short-lived signed link from the server.
-   * Only an https link is opened; any failure shows an error toast so the mentor can try again.
+   * Opens the pitch deck in a new tab through a signed link that works for 5 minutes.
+   * The tab is opened in the click itself, because browsers block one that opens after waiting for the server.
    */
   async function viewDeck() {
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null; // the file cannot reach back into this page
     try {
-      const url = safeHttpsUrl(await getStartupDeckUrl(a.id));
-      if (!url) throw new Error("No safe deck link");
-      window.open(url, "_blank", "noopener,noreferrer");
+      const url = safeStorageUrl(await getStartupDeckUrl(a.id));
+      if (!url || !tab) throw new Error("No safe deck link or tab");
+      tab.location.replace(url);
     } catch {
+      tab?.close();
       showToast("We could not open the pitch deck. Please try again.", "error");
     }
   }
@@ -102,7 +102,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
               <ul className="divide-y divide-border-subtle">
                 {past.map((x) => {
                   const addNotes = !x.notes;
-                  const pill: [string, string] = x.cancelled ? ["Cancelled", "bg-surface-container-low text-text-caption"] : x.notes ? ["Notes added", "bg-success-container text-status-success"] : ["Notes needed", "bg-warning-container text-status-warning"];
+                  const pill: [string, string] = x.cancelled ? ["Cancelled", "bg-surface-container-low text-text-caption"] : x.notes ? ["Notes added", "bg-success-container text-status-success"] : readOnly ? ["No notes", "bg-surface-container-low text-text-caption"] : ["Notes needed", "bg-warning-container text-status-warning"];
                   return (
                     <li key={x.id} className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -112,7 +112,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className={`px-2.5 py-0.5 rounded-full text-label-sm whitespace-nowrap ${pill[1]}`}>{pill[0]}</span>
-                        {!x.cancelled && (
+                        {!x.cancelled && !(readOnly && addNotes) && (
                           <Link
                             href={mentorRoutes.sessionNotes(x.id)}
                             aria-label={`${addNotes ? "Add notes" : "View notes"} for ${x.topic}`}
@@ -138,7 +138,6 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                 <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-primary-container text-on-primary text-headline-sm flex items-center justify-center shrink-0" aria-hidden="true">{s.initials}</span>
                 <div className="min-w-0">
                   <h1 id="startup-name" className="text-headline-md text-text-heading">{s.name}</h1>
-                  <p className="text-body-md text-on-surface-variant mt-0.5">{p.tagline}</p>
                   <div className="flex flex-wrap items-center gap-1.5 mt-2">
                     <span className="inline-flex items-center gap-0.5 text-body-sm text-text-caption mr-1">
                       <Icon name="location_on" size={16} />
@@ -155,7 +154,9 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                   ["lightbulb", "Solution", p.solution],
                   ["groups", "Customers", p.customers],
                   ["trending_up", "Traction", p.traction],
-                ].map(([icon, label, text]) => (
+                ]
+                  .filter(([, , text]) => text) // a part the startup has not filled in is left out
+                  .map(([icon, label, text]) => (
                   <div key={label} className="py-4 grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-1 sm:gap-4">
                     <dt className="flex items-center gap-2 text-label-md text-text-heading">
                       <Icon name={icon ?? ""} size={20} className="text-secondary" />
@@ -166,6 +167,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                 ))}
               </dl>
               {/* Founders: name and role only (no contact details, PRD §3.1) */}
+              {p.founders.length > 0 && (
               <section className="pt-5" aria-labelledby="founders-title">
                 <h2 id="founders-title" className="text-label-sm uppercase tracking-wider text-text-caption mb-3">Founders</h2>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -182,8 +184,12 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                   ))}
                 </ul>
               </section>
+              )}
               <section className="pt-5" aria-labelledby="deck-title">
                 <h2 id="deck-title" className="text-label-sm uppercase tracking-wider text-text-caption mb-3">Pitch deck</h2>
+                {!p.deck ? (
+                  <p className="p-4 rounded-lg bg-surface-container-low text-body-md text-on-surface-variant">{closed ? "The pitch deck is closed because this mentorship has ended." : "The startup has not uploaded a pitch deck."}</p>
+                ) : (
                 <div className="p-4 rounded-lg bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="w-11 h-11 rounded-lg bg-white text-status-error shadow-sm flex items-center justify-center shrink-0">
@@ -191,7 +197,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                     </span>
                     <div className="min-w-0">
                       <p className="text-label-md text-text-heading truncate">{p.deck.file}</p>
-                      <p className="text-body-sm text-text-caption">{`${p.deck.pages} pages · Updated ${formatDateGb(p.deck.updatedAt)}`}</p>
+                      <p className="text-body-sm text-text-caption">{`${fileSize(p.deck.size)} · Updated ${formatDateGb(p.deck.updatedAt)}`}</p>
                     </div>
                   </div>
                   <button type="button" onClick={() => void viewDeck()} className="h-10 px-4 rounded-lg bg-white text-primary-container text-label-md shadow-sm inline-flex items-center justify-center gap-1.5 hover:bg-surface-container-high">
@@ -199,6 +205,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
                     <span>View pitch deck</span>
                   </button>
                 </div>
+                )}
               </section>
             </div>
           </article>
@@ -213,9 +220,10 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
           <div className="relative p-4 pl-5 rounded-lg bg-surface-container-low overflow-hidden">
             <span className="absolute left-0 inset-y-0 w-1 bg-primary-container" aria-hidden="true" />
             <p className="text-label-sm uppercase tracking-wider text-text-caption">Goal</p>
-            <p className="text-title text-primary-container mt-1">{a.goal}</p>
-            <p className="text-body-md text-on-surface-variant mt-2">{a.detail}</p>
+            <p className="text-title text-primary-container mt-1">{a.goal || "AmpliNxt has not set a goal yet."}</p>
+            {a.detail && <p className="text-body-md text-on-surface-variant mt-2">{a.detail}</p>}
           </div>
+          {a.focus.length > 0 && (
           <div className="mt-4">
             <p className="text-label-sm uppercase tracking-wider text-text-caption mb-2">Focus areas</p>
             <div className="flex flex-wrap gap-1.5">
@@ -224,6 +232,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
               ))}
             </div>
           </div>
+          )}
           <dl className="mt-4 space-y-2 text-body-md">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-on-surface-variant flex items-center gap-1.5">
@@ -238,7 +247,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
           {!closed && <NextSession next={next} name={s.name} now={now} />}
 
           {/* New and active: one way to reach AmpliNxt. Contact details are never shared between mentors and startups. */}
-          {(status === "new" || status === "active") && (
+          {!closed && MENTOR_SUPPORT_EMAIL && (
             <div className="mt-5 flex flex-col gap-2">
               <a href={`mailto:${MENTOR_SUPPORT_EMAIL}?subject=${encodeURIComponent(`Question about ${s.name}`)}`} className="h-11 px-4 rounded-lg text-label-md inline-flex items-center justify-center gap-1.5 bg-surface-container-low text-primary-container hover:bg-surface-container-high">
                 <Icon name="mail" size={18} />
@@ -268,7 +277,7 @@ export function RequestDetailScreen({ detail }: { detail: RequestDetail }) {
 function NextSession({ next, name, now }: { next: RequestDetail["sessions"][number] | undefined; name: string; now: number }) {
   const link = next ? safeHttpsUrl(next.link) : null;
   const live = next ? now >= next.start - JOIN_EARLY : false;
-  const sameDay = next ? new Date(next.start).toDateString() === new Date(now).toDateString() : false;
+  const sameDay = next ? sameDayIst(next.start, now) : false;
   return (
     <div className="mt-4 p-4 rounded-lg border border-border-subtle" role="group" aria-label="Next session">
       {!next ? (
@@ -280,7 +289,7 @@ function NextSession({ next, name, now }: { next: RequestDetail["sessions"][numb
         <div>
           <p className="text-label-md text-text-heading">{formatWhenFull(next.start)}</p>
           <p className="text-body-sm text-on-surface-variant mt-0.5">{`${next.topic} · ${next.minutes} min`}</p>
-          {!link ? (
+          {!next.linkAdded ? (
             <p className="mt-3 text-body-sm text-text-caption flex items-start gap-1.5">
               <Icon name="link_off" size={16} className="shrink-0" />
               <span>AmpliNxt will add the meeting link before the session.</span>
@@ -288,7 +297,7 @@ function NextSession({ next, name, now }: { next: RequestDetail["sessions"][numb
           ) : (
             <div className="mt-3 flex items-start gap-2">
               <div className="flex-1 flex flex-col">
-                {live ? (
+                {live && link ? (
                   <a href={link} target="_blank" rel="noopener noreferrer" aria-label={`Join session with ${name} (opens in a new tab)`} className="h-10 px-4 rounded-lg bg-primary-container text-on-primary text-label-md shadow-sm inline-flex items-center justify-center gap-1.5 hover:bg-primary-hover">
                     <Icon name="videocam" size={18} />
                     <span>Join</span>
@@ -299,11 +308,11 @@ function NextSession({ next, name, now }: { next: RequestDetail["sessions"][numb
                       <Icon name="videocam_off" size={18} />
                       <span>Join</span>
                     </button>
-                    <span className="mt-1 text-body-sm text-text-caption">{`Opens ${sameDay ? `at ${formatClock(next.start - JOIN_EARLY)}` : "15 min before start"}`}</span>
+                    <span className="mt-1 text-body-sm text-text-caption">{live ? "Opening…" : `Opens ${sameDay ? `at ${formatClock(next.start - JOIN_EARLY)}` : "15 min before start"}`}</span>
                   </>
                 )}
               </div>
-              <AddToCalendar session={{ title: `Mentoring: ${name} - ${next.topic}`, start: next.start, end: next.start + next.minutes * MINUTE, link, name }} />
+              <AddToCalendar session={{ title: `Mentoring: ${name} - ${next.topic}`, start: next.start, end: next.start + next.minutes * MINUTE, name }} />
             </div>
           )}
         </div>

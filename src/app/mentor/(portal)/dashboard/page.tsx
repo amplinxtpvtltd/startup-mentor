@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MentorDashboardScreen } from "@/components/mentor/dashboard/MentorDashboardScreen";
-import { getMentorData } from "@/lib/mentor/api";
+import { getMentorData } from "@/lib/mentor/api.data";
+import { requireMentorAccess } from "@/lib/mentor/guard";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: "Dashboard" };
  * Loads the mentor's data on the server and hands it to the screen.
  */
 export default async function MentorDashboardPage() {
+  await requireMentorAccess("active"); // an ended mentor goes to "Association ended"
   const data = await getMentorData();
   return <MentorDashboardScreen data={data} />;
 }

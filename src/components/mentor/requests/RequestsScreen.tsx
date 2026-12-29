@@ -8,6 +8,7 @@ import { DAY } from "@/lib/datetime";
 import { formatDateGb } from "@/lib/mentor/format";
 import type { Assignment, AssignmentStatus, MentorData, MentorStartup } from "@/lib/mentor/types";
 import { mentorRoutes } from "@/lib/portal/routes";
+import { useMentorSession } from "@/lib/portal/session-context";
 
 type TabId = AssignmentStatus;
 
@@ -52,6 +53,7 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
   const [tab, setTab] = useState<TabId>(initialTab);
   const [query, setQuery] = useState("");
   const now = data.now;
+  const readOnly = useMentorSession().access === "ended"; // the profile cannot be edited after the association has ended
 
   // Capacity: startups assigned now (not ended) against the maximum set in Profile.
   const capacity = data.capacity; // from the server
@@ -61,7 +63,7 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
 
   const startupOf = (id: string) => data.startups.find((s) => s.id === id);
   const inTab = data.assignments.filter((a) => a.status === tab).sort((x, y) => (y.endedAt ?? y.assignedAt) - (x.endedAt ?? x.assignedAt));
-  const q = query.toLowerCase();
+  const q = query.trim().toLowerCase();
   const list = inTab.filter((a) => !q || (startupOf(a.startupId)?.name.toLowerCase().includes(q) ?? false));
   const rows = list.flatMap((a) => {
     const s = startupOf(a.startupId);
@@ -102,9 +104,11 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
           </div>
           <p className="mt-1.5 text-body-sm text-text-caption">
             Set in your profile (max startups).{" "}
-            <Link href={mentorRoutes.profile} className="text-secondary hover:underline">
-              Change
-            </Link>
+            {!readOnly && (
+              <Link href={`${mentorRoutes.profile}?tab=edit`} className="text-secondary hover:underline">
+                Change
+              </Link>
+            )}
           </p>
         </div>
       </div>
@@ -141,7 +145,7 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
             autoComplete="off"
             placeholder="Search by startup name"
             value={query}
-            onChange={(e) => setQuery(e.target.value.trim().slice(0, 80))}
+            onChange={(e) => setQuery(e.target.value)}
             className="w-full h-11 pl-10 pr-4 rounded-lg bg-surface-card shadow-sm border border-border-subtle text-body-md text-on-surface placeholder:text-text-caption focus:outline-hidden focus:ring-2 focus:ring-primary-container/30 focus:border-primary-container"
           />
         </div>
@@ -190,7 +194,7 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
         <MentorEmpty
           art={!searching && tab === "new" ? "requests" : undefined}
           icon={searching ? "search_off" : tabInfo.empty[0]}
-          title={searching ? `No startups match "${query}"` : tabInfo.empty[1]}
+          title={searching ? `No startups match "${query.trim()}"` : tabInfo.empty[1]}
           text={searching ? "Check the spelling or clear the search." : tabInfo.empty[2]}
         >
           {searching && (
@@ -198,7 +202,7 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
               Clear search
             </button>
           )}
-          {!searching && tab === "new" && (
+          {!searching && tab === "new" && !readOnly && (
             <Link href={`${mentorRoutes.profile}?tab=edit`} className="mt-4 h-10 px-3 rounded-lg text-label-md text-primary-container hover:bg-surface-container-low inline-flex items-center gap-1.5">
               <span>Keep your expertise up to date</span>
               <Icon name="arrow_forward" size={18} />
@@ -239,7 +243,7 @@ function TableRow({ a, s, date }: { a: Assignment; s: MentorStartup; date: strin
         <StageBadge stage={s.stage} />
       </td>
       <td className="py-4 px-4">
-        <p className="text-body-md text-on-surface line-clamp-2 max-w-sm">{a.goal}</p>
+        <p className="text-body-md text-on-surface line-clamp-2 max-w-sm">{a.goal || "—"}</p>
       </td>
       <td className="py-4 px-4">
         <FocusChips list={a.focus} />
@@ -278,7 +282,7 @@ function StartupCard({ a, s, when }: { a: Assignment; s: MentorStartup; when: st
             <Icon name="flag" size={14} className="text-primary-container" />
             <span>Goal</span>
           </p>
-          <p className="mt-1 text-body-md text-on-surface">{a.goal}</p>
+          <p className="mt-1 text-body-md text-on-surface">{a.goal || "—"}</p>
         </div>
         <div className="mt-3">
           <FocusChips list={a.focus} />

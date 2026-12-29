@@ -6,15 +6,10 @@
  * investor intro and arranges the meeting. The startup sees only accepted intros,
  * with the meeting AmpliNxt set up. Contact details are never shared.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getInvestorConnect: `investor_startup_shares` (visibility + shared items, the startup's own row) and
- *    `investor_intros` with status "accepted" for this startup (RLS). Investors are verified by AmpliNxt.
- *  - saveInvestorPrefs: server function: validates the keys, saves, writes an audit row. "Valuation" is
- *    off unless the startup ticks it, and the server enforces what each investor may read.
- *  - The meeting link is sent only for scheduled meetings, and Join opens it only from 15 minutes
- *    before the start until the end.
+ * This file is safe for the browser: types, helpers and the actions a button calls.
+ * The page data is loaded on the server in `investors.data.ts`.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
 
 /** The four things a startup can share with investors. */
 export type ShareKey = "profile" | "deck" | "traction" | "valuation";
@@ -48,7 +43,7 @@ export interface InvestorMeeting {
   meetingAt: number;
   minutes: number;
   status: MeetingStatus;
-  /** Meeting link. Production sends it only for scheduled meetings. */
+  /** Meeting link, sent only from 15 minutes before the start until the end; "" otherwise. */
   joinUrl: string;
 }
 
@@ -59,16 +54,10 @@ export interface InvestorConnectData {
   meetings: InvestorMeeting[];
 }
 
-// Not connected yet: replace with the Supabase call described above.
-export async function getInvestorConnect(): Promise<InvestorConnectData> {
-  return notConnected("getInvestorConnect");
-}
-
-/** Saves the startup's visibility and sharing choices. */
-// Not connected yet: replace with the Supabase call described above.
+/** Saves the startup's visibility and sharing choices. The database checks the keys and writes an audit row. */
 export async function saveInvestorPrefs(prefs: InvestorPrefs): Promise<void> {
-  void prefs;
-  return notConnected("saveInvestorPrefs");
+  const { error } = await createClient().rpc("save_investor_prefs", { p_visible: prefs.visible, p_share: prefs.share });
+  if (error) throw error;
 }
 
 /** The Join button opens from 15 minutes before the start until the end of the meeting. */

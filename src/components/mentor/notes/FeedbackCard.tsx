@@ -23,14 +23,15 @@ function StarRow({ n, size }: { n: number; size: number }) {
 /**
  * The mentor's rating of the startup for one session (Mentor PRD M-23): 1 to 5 stars and an optional comment.
  * Only AmpliNxt sees it (never the startup), and the startup's rating of the session is not shown here either.
- * It can be changed at any time.
+ * It can be changed until the association with AmpliNxt ends (`readOnly`).
  */
-export function FeedbackCard({ sessionId, startupName, initial }: { sessionId: string; startupName: string; initial: SessionFeedback | null }) {
+export function FeedbackCard({ sessionId, readOnly, startupName, initial }: { sessionId: string; readOnly: boolean; startupName: string; initial: SessionFeedback | null }) {
   const { showToast } = useToast();
   const [mine, setMine] = useState<SessionFeedback | null>(initial);
   const [editing, setEditing] = useState(initial === null);
   const [rate, setRate] = useState(initial?.rating ?? 0);
   const [comment, setComment] = useState(initial?.comment ?? "");
+  const [saving, setSaving] = useState(false);
   const [starError, setStarError] = useState(false);
   const stars = useRef<Array<HTMLButtonElement | null>>([]);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -66,11 +67,14 @@ export function FeedbackCard({ sessionId, startupName, initial }: { sessionId: s
       return;
     }
     const entry: SessionFeedback = { rating: rate, comment: comment.trim().slice(0, MAX_FEEDBACK), at: currentTime() };
+    setSaving(true);
     try {
       await saveSessionFeedback(sessionId, entry);
     } catch {
       showToast("Couldn’t save your rating. Try again.", "error");
       return;
+    } finally {
+      setSaving(false);
     }
     setMine(entry);
     setEditing(false);
@@ -158,7 +162,7 @@ export function FeedbackCard({ sessionId, startupName, initial }: { sessionId: s
                       Cancel
                     </button>
                   )}
-                  <button type="submit" className="h-10 px-4 rounded-lg bg-primary-container text-on-primary text-label-md hover:bg-primary-hover">
+                  <button type="submit" disabled={saving} className="disabled:opacity-60 h-10 px-4 rounded-lg bg-primary-container text-on-primary text-label-md hover:bg-primary-hover">
                     Save rating
                   </button>
                 </div>
@@ -173,10 +177,12 @@ export function FeedbackCard({ sessionId, startupName, initial }: { sessionId: s
               {mine.comment && <p className="mt-2 text-body-md text-on-surface break-words">{mine.comment}</p>}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-body-sm text-text-caption">{mine.at ? `Rated ${formatShortGb(mine.at)}, ${formatClock(mine.at)} IST` : ""}</span>
+                {!readOnly && (
                 <button ref={editButton} type="button" onClick={startEdit} className="h-10 px-4 rounded-lg bg-surface-container-low text-primary-container text-label-md hover:bg-surface-container-high inline-flex items-center gap-1.5">
                   <Icon name="edit" size={18} />
                   <span>Edit rating</span>
                 </button>
+                )}
               </div>
             </div>
           )}

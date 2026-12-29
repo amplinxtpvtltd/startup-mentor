@@ -2,11 +2,10 @@
  * Requests a mentor sends to AmpliNxt about a session: a new time, or cancelling it (Mentor PRD M-19).
  * The startup never sees these directly. AmpliNxt decides and tells them (PRD §3.1).
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - POST { sessionId, type, reason, note } to the API. The server records who sent it and when (audit trail),
- *    checks the session belongs to this mentor and has not started, and returns the request with each session.
+ * The database checks that the session belongs to this mentor and has not started, allows one open request
+ * per session, and records who sent it and when.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
 
 export type RequestType = "reschedule" | "cancel";
 
@@ -18,15 +17,14 @@ export const REQUEST_REASONS: Record<RequestType, readonly string[]> = {
 
 export const REQUEST_NOTE_MAX = 300;
 
-// Not connected yet: replace with the Supabase call described above.
+/** Asks AmpliNxt to move or cancel a session. */
 export async function sendSessionRequest(sessionId: string, request: { type: RequestType; reason: string; note: string }): Promise<void> {
-  void sessionId;
-  void request;
-  return notConnected("sendSessionRequest");
+  const { error } = await createClient().rpc("request_session_change", { p_session_id: sessionId, p_kind: request.type, p_reason: request.reason, p_note: request.note });
+  if (error) throw error;
 }
 
-// Not connected yet: replace with the Supabase call described above.
+/** Takes the open request back. */
 export async function withdrawSessionRequest(sessionId: string): Promise<void> {
-  void sessionId;
-  return notConnected("withdrawSessionRequest");
+  const { error } = await createClient().rpc("withdraw_session_change", { p_session_id: sessionId });
+  if (error) throw error;
 }

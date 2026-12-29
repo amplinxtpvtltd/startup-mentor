@@ -11,7 +11,7 @@ import { formatDayMonth, formatTime } from "@/lib/datetime";
 import { startupRoutes } from "@/lib/portal/routes";
 import { isOptionalHttpsUrl } from "@/lib/safeUrl";
 import { CATEGORIES, FUNDING, STAGES, STATES, TEAM_SIZES, type CategoryKey, type FundingKey, type StageKey, type TeamSizeKey } from "@/lib/startup/options";
-import { cancelPendingChange, saveProfileEdits, type DocId, type PendingChange, type ProfileData, type StartupProfile, type StoredDoc } from "@/lib/startup/profile";
+import { cancelPendingChange, saveProfileEdits, type DocId, type PendingChange, type ProfileData, type StartupProfile, type PickedDoc } from "@/lib/startup/profile";
 import { DocumentsEditor } from "./DocumentsEditor";
 import { EditPendingBanner } from "./EditPendingBanner";
 import styles from "./edit.module.css";
@@ -129,7 +129,7 @@ function EditForm({ profile, pending, savedAt }: { profile: StartupProfile; pend
   const { showToast } = useToast();
   const baseline = useMemo(() => toForm(profile), [profile]);
   const [form, setForm] = useState<FormState>(baseline);
-  const [picked, setPicked] = useState<Partial<Record<DocId, StoredDoc>>>({});
+  const [picked, setPicked] = useState<Partial<Record<DocId, PickedDoc>>>({});
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);

@@ -48,10 +48,13 @@ export function MaintenanceScreen({ backBy }: { backBy: string | null }) {
               <Icon name="refresh" size={18} className={checking ? "animate-spin" : ""} />
               <span>{checking ? "Checking…" : "Check again"}</span>
             </button>
+            {/* Only when a support address is set: an empty mail link would be a dead button */}
+            {MENTOR_SUPPORT_EMAIL && (
             <a href={`mailto:${MENTOR_SUPPORT_EMAIL}`} className="h-11 px-5 rounded-lg text-primary-container text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-surface-container-low">
               <Icon name="mail" size={18} />
               <span>Contact support</span>
             </a>
+            )}
           </div>
         </section>
       </main>

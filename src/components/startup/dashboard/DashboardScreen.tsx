@@ -1,6 +1,5 @@
 "use client";
 
-import { useStartupSession } from "@/lib/portal/session-context";
 import type { OnboardedDashboard as OnboardedData, ReviewDashboard as ReviewData } from "@/lib/startup/dashboard";
 import { OnboardedDashboard } from "./OnboardedDashboard";
 import { ReviewDashboard } from "./ReviewDashboard";
@@ -10,16 +9,14 @@ import { ReviewDashboard } from "./ReviewDashboard";
  *  - SUBMITTED / UNDER_REVIEW / SHORTLISTED  -> "under review" view
  *  - SELECTED / ONBOARDED                    -> onboarded view (with the onboarding card)
  *
- * The access state comes from the signed-in session the server sent. All data
- * (dates, reference ID, onboarding progress) comes from the server as page data.
+ * The page (server) loads only the view that matches the access state and leaves the other null.
  */
-export function DashboardScreen({ review, onboarded }: { review: ReviewData; onboarded: OnboardedData }) {
-  const { access } = useStartupSession();
+export function DashboardScreen({ review, onboarded }: { review: ReviewData | null; onboarded: OnboardedData | null }) {
 
   // Selected / onboarded startups see the onboarding card and their program numbers.
-  if (access === "SELECTED" || access === "ONBOARDED") {
+  if (onboarded) {
     return <OnboardedDashboard data={onboarded} onboarding={onboarded.onboarding} />;
   }
   // Everyone earlier in the funnel sees the review tracker.
-  return <ReviewDashboard data={review} />;
+  return review && <ReviewDashboard data={review} />;
 }

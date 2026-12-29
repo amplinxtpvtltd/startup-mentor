@@ -11,16 +11,13 @@
  *    company documents. A request is created ("pending change") and the profile keeps the
  *    current value until AmpliNxt approves.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getStartupProfile: the `startups` row of the signed-in startup (+ `startup_team`, `startup_documents`) and its
- *    open `requests` of type `profile_change`. RLS: own rows only.
- *  - saveProfileEdits: ONE server function that validates every field (lengths, https links, file type and size),
- *    writes minor edits, creates / replaces `requests` rows for key edits, and writes an audit row.
- *    The browser must never decide which fields are "key": the server does.
- *  - cancelPendingChange: deletes the startup's own open request.
- *  - Approval / rejection happens in the Superadmin panel, never here.
+ * The DATABASE decides which fields are "key", never the browser.
+ *
+ * This file is safe for the browser: types, rules and the actions a button calls.
+ * The page data is loaded on the server in `profile.data.ts`.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
+import { fileMime, uploadPrivateFile } from "@/lib/supabase/upload";
 import type { CategoryKey, DomainKey, FundingKey, StageKey, TeamSizeKey } from "./options";
 
 /** The five documents a startup uploads at registration. `key` documents need approval to replace. */
@@ -50,6 +47,11 @@ export const DOC_RULES: readonly DocRule[] = [
 export interface StoredDoc {
   name: string;
   size: number;
+}
+
+/** A file picked in the edit form, waiting for "Save changes". */
+export interface PickedDoc extends StoredDoc {
+  file: File;
 }
 
 export interface Founder {
@@ -120,7 +122,7 @@ export interface ProfileData {
 export interface ProfileEdits {
   profile: StartupProfile;
   /** Files picked in this edit. Company documents (key) become pending requests, the pitch deck publishes. */
-  newDocs: Partial<Record<DocId, StoredDoc>>;
+  newDocs: Partial<Record<DocId, PickedDoc>>;
 }
 
 /** What the save did, for the confirmation message. */
@@ -129,19 +131,26 @@ export interface SaveResult {
   sent: number;
 }
 
-// Not connected yet: replace with the Supabase call described above.
-export async function getStartupProfile(): Promise<ProfileData> {
-  return notConnected("getStartupProfile");
-}
-
-// Not connected yet: replace with the Supabase call described above.
+/**
+ * Saves the edits: uploads the picked files first, then ONE database function checks every field,
+ * publishes the minor changes and opens approval requests for the key ones.
+ */
 export async function saveProfileEdits(edits: ProfileEdits): Promise<SaveResult> {
-  void edits;
-  return notConnected("saveProfileEdits");
+  const supabase = createClient();
+  const newDocs: Record<string, { path: string; name: string; size: number; mime: string }> = {};
+  for (const [id, doc] of Object.entries(edits.newDocs)) {
+    const path = await uploadPrivateFile(supabase, "startup-docs", doc.file);
+    newDocs[id] = { path, name: doc.name, size: doc.size, mime: fileMime(doc.file) };
+  }
+  const { data, error } = await supabase
+    .rpc("save_startup_profile", { p_profile: edits.profile, p_new_docs: newDocs })
+    .single<SaveResult>();
+  if (error) throw error;
+  return data;
 }
 
-// Not connected yet: replace with the Supabase call described above.
+/** Withdraws the startup's own open request for one key field. */
 export async function cancelPendingChange(key: string): Promise<void> {
-  void key;
-  return notConnected("cancelPendingChange");
+  const { error } = await createClient().rpc("cancel_startup_profile_change", { p_key: key });
+  if (error) throw error;
 }

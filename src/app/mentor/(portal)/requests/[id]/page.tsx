@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RequestDetailScreen } from "@/components/mentor/requests/RequestDetailScreen";
-import { getMentorRequest } from "@/lib/mentor/api";
+import { getMentorRequest } from "@/lib/mentor/api.data";
 
 export const metadata: Metadata = { title: "Startup request" };
 

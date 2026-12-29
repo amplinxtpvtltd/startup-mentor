@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DashboardScreen } from "@/components/startup/dashboard/DashboardScreen";
+import { getPortalSession } from "@/lib/portal/session";
 import { getOnboardedDashboard, getReviewDashboard } from "@/lib/startup/dashboard";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -10,7 +11,11 @@ export const metadata: Metadata = { title: "Dashboard" };
  * for the startup's access state.
  */
 export default async function StartupDashboardPage() {
-  const [review, onboarded] = await Promise.all([getReviewDashboard(), getOnboardedDashboard()]);
+  // Load only the view this startup sees (the layout already loaded the session; it is shared, not read twice).
+  const session = await getPortalSession("startup");
+  const isIn = session.role === "startup" && (session.access === "SELECTED" || session.access === "ONBOARDED");
+  const review = isIn ? null : await getReviewDashboard();
+  const onboarded = isIn ? await getOnboardedDashboard() : null;
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6 sm:py-8" style={{ paddingBottom: "max(2rem, env(safe-area-inset-bottom, 0px))" }}>

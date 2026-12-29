@@ -19,12 +19,15 @@ export type LoginResult =
   | { status: "otp_required" } //               unusual login: ask for the login code first
   | { status: "invalid_credentials" } //        wrong email or password (same message for both, never says which)
   | { status: "locked" } //                     too many failed attempts: locked for 15 minutes
+  | { status: "temp_password_expired" } //      AmpliNxt's temporary password is older than 48 hours
+  | { status: "set_password"; next: string } //  temporary password is right: choose your own password first
   | { status: "wrong_role"; actualRole: Role }; // password is right, but the account is the other role
 
 /** Outcome of checking a one-time code. */
 export type OtpResult =
-  | { status: "ok" }
+  | { status: "ok"; next: string } // the page to open now
   | { status: "incorrect"; attemptsLeft: number }
+  | { status: "expired" } //          older than 10 minutes, or already used
   | { status: "locked" }; // 5 wrong codes: locked for 15 minutes
 
 /** What the person typed on the email signup form. */

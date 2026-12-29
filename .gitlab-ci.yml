@@ -15,10 +15,15 @@
 # (tick "Protect variable"; never put values in this file):
 #   NEXT_PUBLIC_SUPABASE_URL              browser-safe, written into the build
 #   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY  browser-safe, written into the build
+#   NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL      optional: address behind "Contact support" (hidden when empty)
 #   SUPABASE_DB_PASSWORD                  database password for the migrate job (Masked and hidden)
 #   DEMO_USER_PASSWORD                    password of the demo logins, 12+ characters (Masked and hidden)
-# The secret key (SUPABASE_SECRET_KEY) is not passed yet because the app does
-# not use it yet. When it does, pass it at run time with -e, never at build.
+#   SUPABASE_SECRET_KEY                   server key: signup, login lock, codes (Masked and hidden)
+#   PORTAL_SITE_URL                       address people open, e.g. http://<vm-ip>:3000 (no "/" at the end)
+#   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
+#                                         company mailbox that sends the codes (password: Masked and hidden)
+# The server-only ones are passed when the container STARTS (-e), never at build,
+# so they are not stored in the image.
 # ---------------------------------------------------------------------------
 
 stages:
@@ -60,8 +65,8 @@ check:
 #      table the Supabase CLI uses), so each file runs only once.
 #    - Backup before migrating is OFF (decided 28 Dec 2026). Set DB_BACKUP to "true"
 #      (variables below) to dump the whole database on the VM first.
-#    - Each file runs in ONE transaction together with its "applied" record: if any
-#      statement fails, that file is rolled back and the pipeline stops (no deploy).
+#    - All new files run in ONE transaction together with their "applied" records: if any
+#      statement fails, nothing is changed and the pipeline stops (no deploy).
 #    Runs psql / pg_dump INSIDE the supabase-db container (no database port is opened).
 #    Migrations run as "postgres" (the owner Supabase expects for app objects);
 #    the backup runs as "supabase_admin" so it can read every schema.
@@ -76,6 +81,10 @@ migrate:
     - |
       set -eu
       : "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD in GitLab CI/CD variables}"
+      # The deploy job needs these. Checked here too, so the database is never changed for a
+      # version of the site that then cannot be deployed.
+      : "${SUPABASE_SECRET_KEY:?Set SUPABASE_SECRET_KEY in GitLab CI/CD variables - database not changed}"
+      : "${PORTAL_SITE_URL:?Set PORTAL_SITE_URL in GitLab CI/CD variables - database not changed}"
       export PGPASSWORD="$SUPABASE_DB_PASSWORD"
 
       # "-e PGPASSWORD" (no value) copies it from this shell, so it is not shown in "ps".
@@ -114,13 +123,15 @@ migrate:
         echo "No backup taken (DB_BACKUP is not true)"
       fi
 
-      # Apply each pending file in its own transaction, together with its record.
+      # Apply all pending files in ONE transaction, each with its record: all of them or none.
+      ALL=$(mktemp)
+      trap 'rm -f "$ALL"' EXIT
       for f in $PENDING; do
         base=$(basename "$f"); version=${base%%_*}; name=${base#*_}; name=${name%.sql}
-        echo "Applying $base"
-        { cat "$f"; printf '\ninsert into supabase_migrations.schema_migrations (version, name) values (%s, %s);\n' "'$version'" "'$name'"; } \
-          | psql_run --single-transaction -f -
+        { printf '\\echo Applying %s\n' "$base"; cat "$f"
+          printf '\ninsert into supabase_migrations.schema_migrations (version, name) values (%s, %s);\n' "'$version'" "'$name'"; } >> "$ALL"
       done
+      psql_run --single-transaction -f - < "$ALL"
       echo "Migrations applied. Backup: $BACKUP"
 
 # 3. Build and replace the container. resource_group = only one deploy at a time.
@@ -138,12 +149,21 @@ deploy:
       : "${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in GitLab CI/CD variables}"
       : "${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in GitLab CI/CD variables}"
 
+      : "${SUPABASE_SECRET_KEY:?Set SUPABASE_SECRET_KEY in GitLab CI/CD variables (without it nobody can log in)}"
+      : "${PORTAL_SITE_URL:?Set PORTAL_SITE_URL in GitLab CI/CD variables}"
+      # Without a mailbox the site runs, but signup and password codes cannot be sent.
+      [ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_FROM:-}" ] || echo "WARNING: SMTP_HOST / SMTP_FROM are not set - no email codes will be sent"
+      # "-e NAME" (no value) copies it from this shell, so no secret is shown in "ps" or in the log.
+      export SUPABASE_SECRET_KEY PORTAL_SITE_URL SMTP_HOST="${SMTP_HOST:-}" SMTP_PORT="${SMTP_PORT:-587}" \
+        SMTP_USER="${SMTP_USER:-}" SMTP_PASSWORD="${SMTP_PASSWORD:-}" SMTP_FROM="${SMTP_FROM:-}"
+
       # Image tagged with the commit ID (never "latest"), so every deploy is traceable.
       IMAGE="$APP_NAME:$CI_COMMIT_SHORT_SHA"
       echo "Building $IMAGE"
       docker build \
         --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" \
         --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" \
+        --build-arg NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL="${NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL:-}" \
         -t "$IMAGE" .
 
       # Rollback: show the new container's last logs, remove it, and bring the
@@ -174,6 +194,8 @@ deploy:
         -p "$APP_BIND:$APP_PORT:3000" \
         --memory 768m --cpus 1 \
         --cap-drop ALL --security-opt no-new-privileges \
+        -e SUPABASE_SECRET_KEY -e PORTAL_SITE_URL \
+        -e SMTP_HOST -e SMTP_PORT -e SMTP_USER -e SMTP_PASSWORD -e SMTP_FROM \
         "$IMAGE" >/dev/null || rollback "container did not start"
 
       # Wait up to ~3 minutes for the Dockerfile health check to report "healthy".

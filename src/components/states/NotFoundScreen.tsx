@@ -29,10 +29,13 @@ function NotFoundCard({ dashboardHref }: { dashboardHref?: string }) {
             <Icon name={signedIn ? "dashboard" : "login"} size={18} />
             <span>{signedIn ? "Go to dashboard" : "Go to login"}</span>
           </Link>
+          {/* Only when a support address is set: an empty mail link would be a dead button */}
+          {MENTOR_SUPPORT_EMAIL && (
           <a href={`mailto:${MENTOR_SUPPORT_EMAIL}?subject=${encodeURIComponent("Page not found")}`} className="h-11 px-5 rounded-lg text-primary-container text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-surface-container-low">
             <span>Contact support</span>
             <Icon name="arrow_forward" size={18} />
           </a>
+          )}
         </div>
       </div>
     </div>

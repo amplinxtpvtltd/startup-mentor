@@ -3,16 +3,12 @@
  * sign and stamp them, upload the signed copies, and wait for AmpliNxt to verify.
  * The Onboarding page and the Dashboard card read the same progress.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - getOnboarding: `onboarding_documents` rows of the signed-in startup (template, signed copy, status) + reference id,
- *    and the one-time `celebrate` flag right after verification.
- *  - uploadOnboardingDocument: upload the file to the private bucket `onboarding-docs` (20 MB, PDF only, virus
- *    scan, quarantined until it passes: System Design §8). Store the file path in `onboarding_documents`.
- *    The server repeats the type and size checks; the browser checks below are only for quick feedback.
- *  - submitOnboarding: server function: needs both signed copies, sets status "pending", audits it, notifies admins.
- *  - Verification (approve / reject with a reason) is done by AmpliNxt in the Superadmin panel, never here.
+ * This file is safe for the browser: types, helpers and the actions a button calls.
+ * The page data is loaded on the server in `onboarding.data.ts`.
+ * AmpliNxt verifies the documents in the Superadmin panel, never here.
  */
-import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
+import { uploadPrivateFile } from "@/lib/supabase/upload";
 
 /** The two documents a selected startup signs, stamps and uploads. */
 export type OnboardingDocKey = "agreement" | "terms";
@@ -88,31 +84,45 @@ export function checkOnboardingFile(file: { name: string; type: string; size: nu
   return "";
 }
 
-// Not connected yet: replace with the Supabase call described above.
-export async function getOnboarding(): Promise<OnboardingData> {
-  return notConnected("getOnboarding");
-}
-
-/** Saves one signed copy. Only the name (cut to 120 characters for safe display) and size go to the record. */
-// Not connected yet: replace with the Supabase call described above.
-export async function uploadOnboardingDocument(key: OnboardingDocKey, file: { name: string; size: number }): Promise<void> {
-  void key;
-  void file;
-  return notConnected("uploadOnboardingDocument");
+/** Uploads one signed copy to private storage, then records it. The database checks the state and the folder again. */
+export async function uploadOnboardingDocument(key: OnboardingDocKey, file: File): Promise<void> {
+  const supabase = createClient();
+  const path = await uploadPrivateFile(supabase, "onboarding-docs", file);
+  const { error } = await supabase.rpc("record_onboarding_document", {
+    p_kind: key,
+    p_path: path,
+    p_name: file.name,
+    p_size: file.size,
+  });
+  if (error) {
+    // Not recorded: remove the file again so nothing is left behind.
+    await supabase.storage.from("onboarding-docs").remove([path]);
+    throw error;
+  }
 }
 
 /** Sends both signed copies to AmpliNxt for verification. */
-// Not connected yet: replace with the Supabase call described above.
 export async function submitOnboarding(): Promise<void> {
-  return notConnected("submitOnboarding");
+  const { error } = await createClient().rpc("submit_onboarding_documents");
+  if (error) throw error;
 }
 
-/**
- * Short-lived signed link to the blank template of one onboarding document (private storage).
- * The Download button calls this; it fails into the screen's error state until it is connected.
- */
-// Not connected yet: replace with the Supabase call described above.
+/** Signed link (5 minutes) to the newest blank template AmpliNxt uploaded for this document. */
 export async function getOnboardingTemplateUrl(key: OnboardingDocKey): Promise<string> {
-  void key;
-  return notConnected("getOnboardingTemplateUrl");
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("onboarding_templates")
+    .select("storage_path, file_name")
+    .eq("kind", key)
+    .neq("scan_status", "infected")
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("no_template");
+  const { data: link, error: linkError } = await supabase.storage
+    .from("onboarding-docs")
+    .createSignedUrl(data.storage_path, 300, { download: data.file_name });
+  if (linkError) throw linkError;
+  return link.signedUrl;
 }

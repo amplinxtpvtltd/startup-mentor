@@ -8,6 +8,7 @@
  *
  * What changes with the access state (read from the session, never decided here):
  *  - SUBMITTED / UNDER_REVIEW / SHORTLISTED: Primary Round scheduled, decision locked
+ *  - WAITLISTED / NOT_SELECTED: the decision with its note or reason
  *  - SELECTED: rounds attended, decision "Selected" with a button to Onboarding
  *  - ONBOARDED: same, with the "onboarding complete" wording
  *
@@ -19,9 +20,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { PageContainer } from "@/components/ui/PageLayout";
+import { DocumentsBanner } from "./DocumentsBanner";
 import { formatDate } from "@/lib/datetime";
 import { useStartupSession } from "@/lib/portal/session-context";
-import { confirmAttendance, stageForAccess, type ApplicationData, type ApplicationStage, type SelectionRound } from "@/lib/startup/application";
+import type { StartupAccess } from "@/lib/portal/types";
+import { confirmAttendance, stageForAccess, type ApplicationData, type SelectionRound } from "@/lib/startup/application";
 import { replaceUrlHash, useUrlHash } from "@/lib/useUrlHash";
 import { ApplicationTabs, type ApplicationTabId } from "./ApplicationTabs";
 import { DecisionPanel } from "./DecisionPanel";
@@ -33,11 +36,15 @@ type TabId = ApplicationTabId;
 const TAB_IDS: readonly TabId[] = ["track", "rounds", "decision"];
 const PANEL_ID = "application-panel";
 
-/** Pill next to the title, per look of the page (colours follow PRD §7.1). */
-const BADGES: Record<ApplicationStage, { text: string; tone: BadgeTone }> = {
-  pending: { text: "Under review", tone: "warning" },
-  selected: { text: "Selected", tone: "info" },
-  onboarded: { text: "Onboarded", tone: "success" },
+/** Pill next to the title, per access state (colours follow PRD §7.1). */
+const BADGES: Record<StartupAccess, { text: string; tone: BadgeTone }> = {
+  SUBMITTED: { text: "Submitted", tone: "warning" },
+  UNDER_REVIEW: { text: "Under review", tone: "warning" },
+  SHORTLISTED: { text: "Shortlisted", tone: "info" },
+  WAITLISTED: { text: "Waitlisted", tone: "warning" },
+  NOT_SELECTED: { text: "Not selected", tone: "error" },
+  SELECTED: { text: "Selected", tone: "info" },
+  ONBOARDED: { text: "Onboarded", tone: "success" },
 };
 
 /** A round card. "Confirmed" comes from the server (`round.confirmed`); confirming saves on the server, then the page reloads. */
@@ -92,7 +99,7 @@ export function ApplicationScreen({ data }: { data: ApplicationData }) {
     .join("")
     .slice(0, 2)
     .toUpperCase();
-  const badge = BADGES[stage];
+  const badge = BADGES[access];
 
   return (
     <PageContainer width="xl" className="flex flex-col gap-5 sm:gap-6">
@@ -119,6 +126,9 @@ export function ApplicationScreen({ data }: { data: ApplicationData }) {
           </span>
         </div>
       </section>
+
+      {/* Shown only while AmpliNxt waits for documents */}
+      {view.documentsNote && <DocumentsBanner note={view.documentsNote} />}
 
       {/* 2. Tabs */}
       <ApplicationTabs

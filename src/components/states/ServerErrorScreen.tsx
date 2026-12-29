@@ -7,7 +7,7 @@ import { safeInternalPath } from "@/lib/safePath";
 import { TangledPathsArt } from "./art";
 
 /**
- * "Something went wrong" (Mentor PRD M-E2): shown when a page could not load. It shows an error reference (also in
+ * "Something went wrong" (Mentor PRD M-E2, used by both portals): shown when a page could not load. It shows an error reference (also in
  * the server log) that can be copied and quoted to support, "Try again", and "Contact support".
  *
  * `reference` comes from the server (PRODUCTION). `from` is the page that failed: "Try again" opens it again
@@ -59,7 +59,7 @@ export function ServerErrorScreen({ reference, from, onRetry }: { reference: str
         </div>
         <h1 className="relative text-headline-md text-text-heading mb-2">Something went wrong</h1>
         <p className="relative text-body-lg text-on-surface-variant max-w-md mb-4">We couldn&apos;t load this page. Please try again in a moment.</p>
-        {/* Error reference: tap to copy, so the mentor can quote it to support */}
+        {/* Error reference: tap to copy, so the person can quote it to support */}
         <button type="button" onClick={copy} className="relative mb-8 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high">
           <span className="text-body-sm">
             Error ref: <span className="font-semibold">{reference}</span>
@@ -73,10 +73,13 @@ export function ServerErrorScreen({ reference, from, onRetry }: { reference: str
             <Icon name="refresh" size={18} className={retrying ? "animate-spin" : ""} />
             <span>{retrying ? "Retrying…" : "Try again"}</span>
           </button>
+          {/* Only when a support address is set: an empty mail link would be a dead button */}
+          {MENTOR_SUPPORT_EMAIL && (
           <a href={`mailto:${MENTOR_SUPPORT_EMAIL}?subject=${encodeURIComponent(`Error ${reference}`)}`} className="h-11 px-5 rounded-lg text-primary-container text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-surface-container-low">
             <span>Contact support</span>
             <Icon name="arrow_forward" size={18} />
           </a>
+          )}
         </div>
         {/* Live region: "Reference copied" for screen readers and sighted users */}
         <p className="relative mt-4 min-h-[16px] text-body-sm text-secondary" aria-live="polite">

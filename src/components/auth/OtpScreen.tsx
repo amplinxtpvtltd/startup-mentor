@@ -84,11 +84,14 @@ export function OtpScreen({
   role,
   maskedTarget,
   flow = "email",
+  phoneStep = true,
 }: {
   kind: OtpScreenKind;
   role: Role;
   maskedTarget: string;
   flow?: SignupFlow;
+  /** False while phone codes are switched off: the step marker then leaves the phone step out. */
+  phoneStep?: boolean;
 }) {
   const router = useRouter();
   const screen = SCREENS[kind];
@@ -112,7 +115,7 @@ export function OtpScreen({
     kind === "login" ? loginPath(role) : kind === "phone" && flow === "google" ? completeSignupPath(role) : signupPath(role);
 
   /** Which step marker to draw (none for the login code). */
-  const stepFlow: StepFlow | null = kind === "login" ? null : kind === "phone" ? flow : "email";
+  const stepFlow: StepFlow | null = kind === "login" ? null : kind === "phone" ? flow : phoneStep ? "email" : "emailNoPhone";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,14 +127,16 @@ export function OtpScreen({
 
     setBusy(true);
     try {
-      const result = await verifyOtp({ kind, code, rememberDevice: kind === "login" ? rememberDevice : undefined });
+      const result = await verifyOtp({ kind, code });
       if (result.status === "ok") {
-        router.push(nextPath);
+        router.push(result.next || nextPath);
         return; // keep the button busy while the next page loads
       }
       if (result.status === "locked") {
         setLocked(true);
         setError(null);
+      } else if (result.status === "expired") {
+        setError("This code has expired. Send a new code.");
       } else {
         const left = result.attemptsLeft;
         setError(`Incorrect code. ${left} attempt${left === 1 ? "" : "s"} left.`);

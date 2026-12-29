@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LogoutButton } from "@/components/portal/LogoutButton";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
-import { loginPath } from "@/lib/auth/routes";
 import { clearSignedCopy, type ApprovalData, type ApprovalState } from "@/lib/mentor/approval";
 import { MENTOR_SUPPORT_EMAIL } from "@/lib/mentor/config";
 import { formatDateGb } from "@/lib/mentor/format";
@@ -38,8 +39,25 @@ const buttonClass = (primary: boolean) => `inline-flex items-center justify-cent
 export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; account: OnboardingAccount }) {
   const { state, items, answers, submittedAt } = data; // the status and the mentor's answers come from the server
   const look = LOOK[state];
+  const router = useRouter();
+  const [clearing, setClearing] = useState<string | null>(null); // the item whose "Fix now" is running
+  const [clearFailed, setClearFailed] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+
+  /** "Fix now" on a rejected document: removes the old copy first, so step 6 opens with an empty uploader (PRD M-15). */
+  async function fixDocument(item: ApprovalData["items"][number]) {
+    if (!item.clearDoc) return;
+    setClearFailed(null);
+    setClearing(item.text);
+    try {
+      await clearSignedCopy(item.clearDoc);
+      router.push(item.href);
+    } catch {
+      setClearing(null);
+      setClearFailed(item.text);
+    }
+  }
 
   const fullName = answers.step1.fullName || account.fullName || "Mentor";
   const firstName = fullName.split(/\s+/)[0] ?? "Mentor";
@@ -54,7 +72,7 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
     approved: { s: "done", sub: `Approved · ${formatDateGb(data.decidedAt)}`, icon: "", tone: "" },
   }[state];
   const stages = [
-    { title: "Account created", sub: "Email and phone verified", s: "done", icon: "", tone: "" },
+    { title: "Account created", sub: account.phoneVerified ? "Email and phone verified" : "Email verified", s: "done", icon: "", tone: "" },
     { title: "Onboarding submitted", sub: formatDateGb(submittedAt), s: "done", icon: "", tone: "" },
     { title: "AmpliNxt review", sub: review.sub, s: review.s, icon: review.icon, tone: review.tone },
     { title: "Active", sub: open ? "Profile visible to startups" : state === "rejected" ? "Not available" : "After approval", s: open ? "done" : "todo", icon: "", tone: "" },
@@ -79,9 +97,9 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
             <span aria-hidden="true" className="w-8 h-8 rounded-full bg-primary-container text-on-primary text-label-sm flex items-center justify-center">
               {initials}
             </span>
-            <Link href={loginPath("mentor")} className="hidden sm:inline-flex text-label-md text-secondary hover:text-primary hover:underline">
+            <LogoutButton role="mentor" className="hidden sm:inline-flex text-label-md text-secondary hover:text-primary hover:underline">
               Log out
-            </Link>
+            </LogoutButton>
           </div>
         </div>
       </header>
@@ -118,12 +136,12 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
                 <h2 className="text-headline-sm text-text-heading">{state === "pending" ? "Your application is with AmpliNxt" : state === "changes" ? "AmpliNxt asked for a few changes" : state === "rejected" ? "Your application was not approved" : "You're now an AmpliNxt mentor"}</h2>
                 <p className="text-body-md text-on-surface-variant mt-1 break-words">
                   {state === "pending"
-                    ? `Submitted on ${formatDateGb(submittedAt)}. AmpliNxt is reviewing your profile. We'll email you at ${account.email} when there is an update.`
+                    ? `Submitted on ${formatDateGb(submittedAt)}. AmpliNxt is reviewing your profile. The result appears on this page.`
                     : state === "changes"
                       ? data.note
                       : state === "rejected"
                         ? `Reason from AmpliNxt: ${data.rejectReason}`
-                        : `Approved on ${formatDateGb(data.decidedAt)}. Your profile is visible to startups. We've sent a welcome email to ${account.email}.`}
+                        : `Approved on ${formatDateGb(data.decidedAt)}. Your profile is visible to startups.`}
                 </p>
               </div>
             </div>
@@ -135,7 +153,7 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
                     <Icon name="arrow_forward" size={18} />
                   </Link>
                 )}
-                {state === "rejected" && (
+                {state === "rejected" && MENTOR_SUPPORT_EMAIL && (
                   <a href={`mailto:${MENTOR_SUPPORT_EMAIL}?subject=${encodeURIComponent("Mentor application")}`} className={buttonClass(true)}>
                     <span>Contact AmpliNxt</span>
                     <Icon name="mail" size={18} />
@@ -153,17 +171,27 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
                     <Icon name="error" size={18} filled className="text-status-error shrink-0 mt-px" />
                     <span className="text-body-md text-text-heading">{item.text}</span>
                   </div>
-                  <Link
-                    href={item.href}
-                    // Re-uploading clears the rejected document, so Step 6 opens with an empty uploader (PRD M-15).
-                    onClick={() => item.clearDoc && void clearSignedCopy(item.clearDoc).catch(() => undefined)} // a failed clear must not block going to the step
-                    className={`${buttonClass(false)} self-end sm:self-auto shrink-0`}
-                  >
-                    <span>{`Fix now · Step ${item.step}`}</span>
-                    <Icon name="arrow_forward" size={18} />
-                  </Link>
+                  {clearFailed === item.text && <span role="alert" className="text-body-sm text-status-error">We couldn&apos;t open this. Try again.</span>}
+                  {item.clearDoc ? (
+                    <button type="button" disabled={clearing !== null} onClick={() => void fixDocument(item)} className={`${buttonClass(false)} self-end sm:self-auto shrink-0 disabled:opacity-60`}>
+                      <span>{`Fix now · Step ${item.step}`}</span>
+                      <Icon name="arrow_forward" size={18} />
+                    </button>
+                  ) : (
+                    <Link href={item.href} className={`${buttonClass(false)} self-end sm:self-auto shrink-0`}>
+                      <span>{`Fix now · Step ${item.step}`}</span>
+                      <Icon name="arrow_forward" size={18} />
+                    </Link>
+                  )}
                 </li>
               ))}
+              {/* After fixing: the last step sends everything to AmpliNxt again. */}
+              <li className="pt-1 flex justify-end">
+                <Link href={mentorRoutes.onboardingStep(7)} className={buttonClass(true)}>
+                  <span>Review and send again</span>
+                  <Icon name="arrow_forward" size={18} />
+                </Link>
+              </li>
             </ul>
           )}
         </section>
@@ -253,9 +281,9 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
           </span>
           <Icon name="chevron_right" size={20} className="text-text-caption" />
         </button>
-        <Link href={loginPath("mentor")} className="sm:hidden mt-4 block text-center text-label-md text-secondary hover:underline">
+        <LogoutButton role="mentor" className="sm:hidden mt-4 block w-full text-center text-label-md text-secondary hover:underline">
           Log out
-        </Link>
+        </LogoutButton>
       </main>
 
       <ProfileSheet open={sheetOpen} onClose={() => { setSheetOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} answers={answers} account={account} fullName={fullName} initials={initials} />

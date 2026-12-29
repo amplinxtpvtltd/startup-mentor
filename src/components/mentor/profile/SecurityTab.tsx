@@ -5,7 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { forgotPasswordPath } from "@/lib/auth/routes";
-import { changePassword, passwordScore } from "@/lib/mentor/profile";
+import { passwordScore } from "@/lib/mentor/profile";
+import { changePassword } from "@/lib/mentor/security.actions";
 
 /** One strength level per number of password rules met. */
 const LEVELS = [
@@ -63,6 +64,7 @@ export function SecurityTab({ email, google }: { email: string; google: boolean 
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<{ current?: string; next?: string; confirm?: boolean }>({});
+  const [saving, setSaving] = useState(false);
   const score = next ? Math.max(1, passwordScore(next)) : 0;
   const level = LEVELS[score] ?? LEVELS[0]!;
 
@@ -77,13 +79,15 @@ export function SecurityTab({ email, google }: { email: string; google: boolean 
     setErrors(found);
     const first = found.current ? "pw-current" : found.next ? "pw-new" : found.confirm ? "pw-confirm" : null;
     if (first) return document.getElementById(first)?.focus();
-    // The server checks the current password, rate-limits attempts and logs the change.
-    // A failed request (network, or backend not connected) shows under the current-password box.
+    // The server checks the current password. A refused or failed request shows under the current-password box.
     let problem: string | null;
+    setSaving(true);
     try {
       problem = await changePassword(current, next);
     } catch {
       problem = "We couldn't update your password. Please try again.";
+    } finally {
+      setSaving(false);
     }
     if (problem) {
       setErrors({ current: problem });
@@ -142,7 +146,7 @@ export function SecurityTab({ email, google }: { email: string; google: boolean 
             </PasswordBox>
             <PasswordBox id="pw-confirm" label="Confirm new password" value={confirm} onChange={(v) => { setConfirm(v); setErrors((c) => ({ ...c, confirm: undefined })); }} autoComplete="new-password" describedBy="e-pw-confirm" invalid={!!errors.confirm} error={errors.confirm ? "Passwords don't match." : undefined} />
             <div className="flex justify-end">
-              <button type="submit" className="w-full sm:w-auto h-11 sm:h-10 px-5 rounded-lg bg-primary-container text-on-primary text-label-md shadow-sm hover:bg-primary-hover inline-flex items-center justify-center gap-1.5">
+              <button type="submit" disabled={saving} className="w-full sm:w-auto h-11 sm:h-10 px-5 rounded-lg bg-primary-container text-on-primary text-label-md shadow-sm hover:bg-primary-hover disabled:opacity-60 inline-flex items-center justify-center gap-1.5">
                 <Icon name="lock_reset" size={18} />
                 Update password
               </button>

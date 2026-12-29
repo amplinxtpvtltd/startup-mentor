@@ -5,7 +5,8 @@ import { RequestNewInvite } from "@/components/mentor/invite/RequestNewInvite";
 export const metadata: Metadata = { title: "Invitation expired" };
 
 /** Shown when a mentor opens an invitation link older than 7 days (/invite-expired). */
-export default function InviteExpiredPage() {
+export default async function InviteExpiredPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
+  const { token } = await searchParams;
   return (
     <InviteStatusPage
       title="This invitation has expired"
@@ -19,7 +20,7 @@ export default function InviteExpiredPage() {
         </>
       }
     >
-      <RequestNewInvite />
+      <RequestNewInvite token={typeof token === "string" ? token : undefined} />
     </InviteStatusPage>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
@@ -15,6 +16,7 @@ import {
   MODELS,
   modelOf,
   NOTE_MAX,
+  PENDING_NAMES,
   type MentorProfile,
   type PendingChanges,
   type ProfileDraft,
@@ -64,7 +66,7 @@ function valuesFrom(profile: MentorProfile, pending: PendingChanges): Values {
     stages: profile.stages,
     model: pending.model ? pending.model.to : profile.model,
     note: pending.model ? pending.model.toNote : (profile.note ?? ""),
-    hours: String(profile.hours),
+    hours: profile.hours === null ? "" : String(profile.hours),
     startups: String(profile.startups),
     days: profile.days,
     from: profile.from,
@@ -185,6 +187,7 @@ export function ProfileEditForm({
   pending,
   email,
   phone,
+  phoneVerified,
   now,
   onSaved,
   onPendingChange,
@@ -194,12 +197,14 @@ export function ProfileEditForm({
   pending: PendingChanges;
   email: string;
   phone: string;
+  phoneVerified: boolean;
   now: number;
   onSaved: (profile: MentorProfile, pending: PendingChanges) => void;
   onPendingChange: (pending: PendingChanges) => void;
   formRef: React.RefObject<HTMLFormElement | null>;
 }) {
   const { showToast } = useToast();
+  const router = useRouter();
   // The form starts from the saved profile (with any waiting change shown in its box). No errors until Save.
   const [values, setValues] = useState<Values>(() => valuesFrom(profile, pending));
   // What was last saved, so the form knows when there are unsaved edits.
@@ -211,7 +216,7 @@ export function ProfileEditForm({
   const errorSummary = useRef<HTMLDivElement>(null);
 
   const dirty = JSON.stringify(draftFrom(values)) !== baseline;
-  const errorCount = Object.keys(errors).length;
+  const errorCount = Object.values(errors).filter(Boolean).length;
   const model = modelOf(values.model);
   const pendingKeys = (["organisation", "model"] as const).filter((key) => pending[key]);
 
@@ -267,10 +272,16 @@ export function ProfileEditForm({
     setSaving(true);
     try {
       const result = await saveMentorProfile(draft, profile, pending);
+      if (result.status === "capacity_below_current") {
+        setErrors({ startups: "You mentor more startups than that right now." });
+        requestAnimationFrame(() => document.getElementById(FOCUS_ID.startups)?.focus());
+        return;
+      }
       onSaved(result.profile, result.pending);
       setBaseline(JSON.stringify(draftFrom(values)));
-      const { asked, storageBlocked } = result.outcome;
-      showToast(storageBlocked ? "Saved for this visit only: browser storage is blocked." : asked.length ? `Profile saved. Your ${asked.join(" and ")} change was sent to AmpliNxt for approval.` : "Profile saved. Startups now see the update.");
+      router.refresh(); // the name in the menu comes from the server
+      const asked = result.asked.map((key) => PENDING_NAMES[key]);
+      showToast(asked.length ? `Profile saved. Your ${asked.join(" and ")} change was sent to AmpliNxt for approval.` : "Profile saved. Startups now see the update.");
     } catch {
       showToast("We could not save your profile. Check your connection and try again.", "error");
     } finally {
@@ -279,14 +290,20 @@ export function ProfileEditForm({
   }
 
   async function cancelRequest(key: "organisation" | "model") {
-    const next = await cancelPendingChange(key, pending);
+    let next: PendingChanges;
+    try {
+      next = await cancelPendingChange(key, pending);
+    } catch {
+      showToast("We could not cancel your request. Please try again.", "error");
+      return;
+    }
     onPendingChange(next);
     // The request is gone, so the form shows the live value again and that becomes the new starting point.
     const live = valuesFrom(profile, next);
     const updated: Values = key === "organisation" ? { ...values, organisation: live.organisation } : { ...values, model: live.model, note: live.note };
     setValues(updated);
     setBaseline(JSON.stringify(draftFrom(updated)));
-    showToast(`Request cancelled. Your ${key === "organisation" ? "organisation" : "engagement model"} stays as it is.`);
+    showToast(`Request cancelled. Your ${PENDING_NAMES[key]} stays as it is.`);
   }
 
   const err = (key: FieldKey) => errors[key];
@@ -338,7 +355,7 @@ export function ProfileEditForm({
 
       <form ref={formRef} noValidate onSubmit={(event) => event.preventDefault()} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 flex flex-col gap-5">
-          {/* 1. Personal (onboarding step 1). Phone and email: verified at signup, read-only. */}
+          {/* 1. Personal (onboarding step 1). Phone and email are read-only. */}
           <fieldset className="bg-surface-card rounded-xl shadow-sm p-4 sm:p-6">
             <legend className="sr-only">Personal</legend>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
@@ -371,7 +388,7 @@ export function ProfileEditForm({
                 <input id="f-phone" type="tel" className="mfield" readOnly aria-describedby="h-contact" value={phone} />
               </Field>
               <p id="h-contact" className="md:col-span-2 -mt-2 text-body-sm text-text-caption">
-                Verified at signup and never shown to startups. Contact AmpliNxt to change them.
+                {phoneVerified ? "Verified at signup and never" : "Never"} shown to startups. Contact AmpliNxt to change them.
               </p>
               <Field id="f-linkedin" label="LinkedIn profile" error={err("linkedin")} className="md:col-span-2">
                 <input id="f-linkedin" type="url" className="mfield" maxLength={200} placeholder="https://www.linkedin.com/in/your-name" aria-describedby="e-linkedin" aria-invalid={err("linkedin") ? true : undefined} value={values.linkedin} onChange={(e) => set("linkedin", e.target.value, "linkedin")} />

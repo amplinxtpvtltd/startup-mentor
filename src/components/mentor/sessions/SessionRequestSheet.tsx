@@ -79,6 +79,7 @@ function RequestForm({ target, onClose, onSend }: { target: RequestTarget; onClo
     if (badNote) return noteField.current?.focus();
     setSending(true);
     await onSend(target, reason, cleanNote);
+    setSending(false); // the pop-up may stay open after a failed send
   }
 
   return (

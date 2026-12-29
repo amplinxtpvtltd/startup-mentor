@@ -11,7 +11,7 @@ import type { Role } from "@/lib/auth/role";
  * Where a startup is in the programme (Startup PRD §2.2). It decides which menu
  * items are open. The server sets it; the browser never decides.
  */
-export type StartupAccess = "SUBMITTED" | "UNDER_REVIEW" | "SHORTLISTED" | "SELECTED" | "ONBOARDED";
+export type StartupAccess = "SUBMITTED" | "UNDER_REVIEW" | "SHORTLISTED" | "WAITLISTED" | "NOT_SELECTED" | "SELECTED" | "ONBOARDED";
 
 /** Mentor status once approved (Mentor PRD §2.3). `ended` = association with AmpliNxt has ended. */
 export type MentorAccess = "active" | "ended";

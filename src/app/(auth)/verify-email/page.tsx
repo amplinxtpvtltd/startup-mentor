@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { OtpScreen } from "@/components/auth/OtpScreen";
 import { parseRole } from "@/lib/auth/role";
-import { getCodeTarget } from "@/lib/auth/api";
+import { redirect } from "next/navigation";
+import { getSignupEmail, phoneStepReady } from "@/lib/auth/flow";
+import { signupPath } from "@/lib/auth/routes";
 
 export const metadata: Metadata = { title: "Verify your email" };
 
@@ -18,7 +20,9 @@ export default async function VerifyEmailPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const role = parseRole((await searchParams).role);
-  const maskedTarget = await getCodeTarget("email"); // masked email from the server session
+  const maskedTarget = await getSignupEmail(); // masked email of the signup in progress
+  // No signup in progress (opened directly, or too old): start again.
+  if (!maskedTarget) redirect(signupPath(role));
 
   return (
     <AuthShell role={role}>
@@ -26,6 +30,7 @@ export default async function VerifyEmailPage({
         kind="email"
         role={role}
         maskedTarget={maskedTarget}
+        phoneStep={phoneStepReady()}
       />
     </AuthShell>
   );

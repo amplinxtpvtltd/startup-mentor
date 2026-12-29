@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import { isValidEmail } from "@/lib/validation";
 import { startupRoutes } from "@/lib/portal/routes";
 import { TEAM_SIZES } from "@/lib/startup/options";
-import { EMPTY_STEP2, MAX_FOUNDERS, MAX_MEMBERS, saveRegistrationDraft, type FounderDraft, type Step2Draft, type VerifiedAccount } from "@/lib/startup/registration";
+import { EMPTY_FOUNDER, isLinkedInUrl, MAX_FOUNDERS, MAX_MEMBERS, saveRegistrationDraft, uploadWizardPhoto, type FounderDraft, type Step2Draft, type VerifiedAccount } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
 import { WizardFrame } from "./WizardFrame";
 
@@ -29,14 +29,6 @@ function formatMobile(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 10);
   return digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits;
 }
-function isLinkedInPerson(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && /(^|\.)linkedin\.com$/i.test(url.hostname);
-  } catch {
-    return false;
-  }
-}
 
 /** A row with a stable key (so removing a row never mixes up what is typed in the others). */
 type FounderRow = FounderDraft & { key: number };
@@ -54,13 +46,24 @@ function withoutKey<T extends { key: number }>(row: T): Omit<T, "key"> {
  * Step 2 of the registration wizard: Founders & team (Startup PRD S-07).
  * Starts from the draft the server saved, or from one empty founder row.
  */
-export function Step2Form({ account, serverDraft }: { account: VerifiedAccount; serverDraft: Step2Draft | null }) {
+export function Step2Form({
+  account,
+  serverDraft,
+  photoUrls,
+}: {
+  account: VerifiedAccount;
+  serverDraft: Step2Draft;
+  /** Short-lived links to the saved photos, by storage path. */
+  photoUrls: Record<string, string>;
+}) {
   const router = useRouter();
   const nextKey = useRef(100);
-  const initial = useState<Step2Draft>(() => (serverDraft && serverDraft.founders.length ? serverDraft : EMPTY_STEP2))[0];
-  const [founders, setFounders] = useState<FounderRow[]>(() => initial.founders.map((f, i) => ({ ...f, key: i })));
-  const [teamSize, setTeamSize] = useState(initial.teamSize);
-  const [members, setMembers] = useState<MemberRow[]>(() => initial.members.map((m, i) => ({ ...m, key: 50 + i })));
+  // Founder 1 is always the signed-up person, with the email and mobile of the account.
+  const [founders, setFounders] = useState<FounderRow[]>(() =>
+    (serverDraft.founders.length ? serverDraft.founders : [EMPTY_FOUNDER]).map((f, i) => ({ ...f, ...(i === 0 ? account : {}), key: i })),
+  );
+  const [teamSize, setTeamSize] = useState(serverDraft.teamSize);
+  const [members, setMembers] = useState<MemberRow[]>(() => serverDraft.members.map((m, i) => ({ ...m, key: 50 + i })));
   const [errors, setErrors] = useState<FieldErrors>({});
   // What is saved: the form without the row keys. Founder 1's verified email and mobile are always the account's.
   const draft = useMemo<Step2Draft>(
@@ -71,7 +74,7 @@ export function Step2Form({ account, serverDraft }: { account: VerifiedAccount; 
     }),
     [founders, teamSize, members, account],
   );
-  const { saving, failed } = useAutosave(saveStep2, draft);
+  const { saving, failed, saveNow } = useAutosave(saveStep2, draft);
 
   const clearError = (id: string) => setErrors((current) => (current[id] ? { ...current, [id]: "" } : current));
 
@@ -80,23 +83,31 @@ export function Step2Form({ account, serverDraft }: { account: VerifiedAccount; 
     clearError(`f${key}-${field}`);
   }
 
+  /** All answers are fine: save them (without the empty member rows), then open step 3. When saving fails the founder stays here. */
+  const [leaving, setLeaving] = useState(false);
+  async function goNext(final: Step2Draft) {
+    setLeaving(true);
+    if (await saveNow(final)) router.push(startupRoutes.registerStep(3));
+    else setLeaving(false);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found: FieldErrors = {};
-    founders.forEach((f) => {
+    founders.forEach((f, i) => {
       const linkedin = f.linkedin.trim();
       if (f.name.trim().length < 2) found[`f${f.key}-name`] = "Enter the founder's full name.";
-      if (f.role.trim() === "") found[`f${f.key}-role`] = "Enter the founder's role.";
+      if (f.role.trim().length < 2) found[`f${f.key}-role`] = "Enter the founder's role.";
       if (!isValidEmail(f.email)) found[`f${f.key}-email`] = "Enter a valid email address.";
-      if (!isMobile(f.phone)) found[`f${f.key}-phone`] = "Enter a valid 10-digit mobile number."; // required for every founder
-      if (linkedin !== "" && !isLinkedInPerson(linkedin)) found[`f${f.key}-linkedin`] = "Enter a linkedin.com URL.";
+      if (i > 0 && !isMobile(f.phone)) found[`f${f.key}-phone`] = "Enter a valid 10-digit mobile number."; // required for every founder
+      if (linkedin !== "" && !isLinkedInUrl(linkedin)) found[`f${f.key}-linkedin`] = "Enter a link like https://linkedin.com/in/your-name";
     });
     if (!teamSize) found["team-size"] = "Select your team size.";
     // Empty optional member rows are simply dropped; half-filled rows are errors.
     const kept = members.filter((m) => !(m.name.trim() === "" && m.role.trim() === ""));
     kept.forEach((m) => {
-      if (m.name.trim() === "") found[`m${m.key}-name`] = "Enter a name.";
-      if (m.role.trim() === "") found[`m${m.key}-role`] = "Enter a role.";
+      if (m.name.trim().length < 2) found[`m${m.key}-name`] = "Enter a name.";
+      if (m.role.trim().length < 2) found[`m${m.key}-role`] = "Enter a role.";
     });
     setMembers(kept);
     setErrors(found);
@@ -108,11 +119,11 @@ export function Step2Form({ account, serverDraft }: { account: VerifiedAccount; 
       });
       return;
     }
-    router.push(startupRoutes.registerStep(3));
+    void goNext({ ...draft, members: kept.map(withoutKey) });
   }
 
   return (
-    <WizardFrame step={2} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed}>
+    <WizardFrame step={2} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} saveNow={saveNow} nextBusy={leaving}>
       <form id="step-form" onSubmit={handleSubmit} noValidate>
         {/* ===== Founders (at least 1) ===== */}
         <div className="flex items-center justify-between mb-3">
@@ -130,6 +141,7 @@ export function Step2Form({ account, serverDraft }: { account: VerifiedAccount; 
               index={index}
               locked={index === 0}
               account={account}
+              savedPhotoUrl={photoUrls[founder.photoPath]}
               errors={errors}
               onChange={(field, value) => updateFounder(founder.key, field, field === "phone" ? formatMobile(value) : value)}
               onRemove={() => setFounders((rows) => rows.filter((row) => row.key !== founder.key))}
@@ -139,7 +151,7 @@ export function Step2Form({ account, serverDraft }: { account: VerifiedAccount; 
         <button
           type="button"
           disabled={founders.length >= MAX_FOUNDERS}
-          onClick={() => setFounders((rows) => [...rows, { key: nextKey.current++, name: "", role: "", email: "", phone: "", linkedin: "" }])}
+          onClick={() => setFounders((rows) => [...rows, { ...EMPTY_FOUNDER, key: nextKey.current++ }])}
           className="mt-4 w-full h-12 sm:h-11 rounded-xl sm:rounded-lg border border-dashed border-outline-variant text-label-md text-primary-container hover:bg-surface-container-low flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Icon name="person_add" size={20} />
@@ -254,6 +266,7 @@ function FounderCard({
   index,
   locked,
   account,
+  savedPhotoUrl,
   errors,
   onChange,
   onRemove,
@@ -262,25 +275,37 @@ function FounderCard({
   index: number;
   locked: boolean;
   account: VerifiedAccount;
+  /** Link to the photo saved earlier, if any. */
+  savedPhotoUrl?: string;
   errors: FieldErrors;
   onChange: (field: keyof FounderDraft, value: string) => void;
   onRemove: () => void;
 }) {
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(savedPhotoUrl ?? null);
+  const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const urlRef = useRef<string | null>(null);
   // Free the temporary photo link when the card goes away.
   useEffect(() => () => (urlRef.current ? URL.revokeObjectURL(urlRef.current) : undefined), []);
 
-  function takePhoto(file: File | undefined) {
-    if (!file) return;
+  /** Uploads the photo to private storage; the draft keeps its place. The card shows it only when that worked. */
+  async function takePhoto(file: File | undefined) {
+    if (!file || uploading) return;
     setPhotoError("");
     if (!["image/png", "image/jpeg"].includes(file.type)) return setPhotoError("Use a JPG or PNG file.");
     if (file.size > MAX_PHOTO_BYTES) return setPhotoError("Photo is larger than 2 MB.");
-    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    urlRef.current = URL.createObjectURL(file);
-    setPhoto(urlRef.current);
+    setUploading(true);
+    try {
+      onChange("photoPath", await uploadWizardPhoto(file));
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      urlRef.current = URL.createObjectURL(file);
+      setPhoto(urlRef.current);
+    } catch {
+      setPhotoError("The photo could not be uploaded. Please try again.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   const id = (field: string) => `f${founder.key}-${field}`;
@@ -311,7 +336,7 @@ function FounderCard({
           </p>
           <button type="button" onClick={() => input.current?.click()} className="text-body-sm text-primary-container hover:underline inline-flex items-center gap-1">
             <Icon name="photo_camera" size={14} />
-            <span>{photo ? "Change photo" : "Add photo"}</span>
+            <span>{uploading ? "Uploading…" : photo ? "Change photo" : "Add photo"}</span>
           </button>
           <span className="text-body-sm text-text-caption"> · JPG or PNG, max 2 MB</span>
           <input
@@ -321,7 +346,7 @@ function FounderCard({
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {
-              takePhoto(e.target.files?.[0]);
+              void takePhoto(e.target.files?.[0]);
               e.target.value = "";
             }}
           />

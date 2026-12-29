@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { logOut } from "@/components/portal/LogoutButton";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { currentTime } from "@/lib/datetime";
@@ -83,26 +85,27 @@ export function MentorStepper({ current, errorSteps = [] }: { current: number; e
   );
 }
 
-/** The autosave chip ("Saved · 2 min ago", or "Not saved yet" before the first save). It refreshes every 15 seconds so "x min ago" stays right. */
-export function AutosaveChip({ saving, savedAt, mobile = false }: { saving: boolean; savedAt: number | null; mobile?: boolean }) {
+/** The autosave chip ("Saved · 2 min ago", "Not saved yet" before the first save, or a warning when a save failed). It refreshes every 15 seconds so "x min ago" stays right. */
+export function AutosaveChip({ saving, savedAt, failed = false, mobile = false }: { saving: boolean; savedAt: number | null; failed?: boolean; mobile?: boolean }) {
   const [now, setNow] = useState(() => currentTime());
   useEffect(() => {
     const timer = setInterval(() => setNow(currentTime()), 15_000);
     return () => clearInterval(timer);
   }, []);
-  const icon = <Icon name={saving ? "sync" : "cloud_done"} size={16} filled className={saving ? "animate-spin" : ""} />;
+  const icon = <Icon name={saving ? "sync" : failed ? "cloud_off" : "cloud_done"} size={16} filled className={saving ? "animate-spin" : ""} />;
+  const tone = failed && !saving ? "bg-error-container text-status-error" : "bg-surface-container-low text-secondary";
   if (mobile) {
     return (
-      <div className="sm:hidden flex items-center gap-1 px-2 py-1 rounded-full bg-surface-container-low text-secondary text-label-sm shrink-0" aria-hidden="true">
+      <div className={`sm:hidden flex items-center gap-1 px-2 py-1 rounded-full text-label-sm shrink-0 ${tone}`} aria-hidden="true">
         {icon}
-        <span>{savedAt ? "Saved" : "Not saved yet"}</span>
+        <span>{failed ? "Not saved" : savedAt ? "Saved" : "Not saved yet"}</span>
       </div>
     );
   }
   return (
-    <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-low text-secondary text-body-sm" aria-live="polite">
+    <div className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-body-sm ${tone}`} aria-live="polite">
       {icon}
-      <span>{saving ? "Saving…" : savedAt ? `Saved · ${savedAgo(savedAt, now)}` : "Not saved yet"}</span>
+      <span>{saving ? "Saving…" : failed ? "Not saved. Check your connection." : savedAt ? `Saved · ${savedAgo(savedAt, now)}` : "Not saved yet"}</span>
     </div>
   );
 }
@@ -111,6 +114,9 @@ export function AutosaveChip({ saving, savedAt, mobile = false }: { saving: bool
  * The frame around every Mentor onboarding step: top bar (✕ and the page title on phones, brand + Mentor badge
  * on larger screens), the stepper, an optional error summary, the step's white card, and a fixed bottom bar with
  * Back · Save & exit · Next. `form` is the id of the step's <form>; Next submits it.
+ *
+ * `saveNow` saves the open answers. The frame waits for it before it follows a link to another step and before
+ * "Save & exit", which then logs out: a mentor who is not approved yet has no other page to go to.
  */
 export function MentorWizardFrame({
   step,
@@ -120,6 +126,8 @@ export function MentorWizardFrame({
   form = "step-form",
   saving,
   savedAt,
+  failed = false,
+  saveNow,
   errorCount = 0,
   errorSteps,
   backHref,
@@ -141,6 +149,9 @@ export function MentorWizardFrame({
   form?: string;
   saving: boolean;
   savedAt: number | null;
+  /** The last save did not go through. */
+  failed?: boolean;
+  saveNow?: () => Promise<boolean>;
   errorCount?: number;
   errorSteps?: number[];
   backHref?: string;
@@ -161,24 +172,50 @@ export function MentorWizardFrame({
   above?: ReactNode;
   children: ReactNode;
 }) {
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
+  const [exitFailed, setExitFailed] = useState(false);
+  const notSaved = failed || exitFailed;
+
+  /** A click on a link to another step: save first, then open it. When saving fails the mentor stays here. */
+  async function saveThenFollow(event: MouseEvent) {
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="/mentor/onboarding/"]');
+    if (!link || !saveNow || event.ctrlKey || event.metaKey || event.shiftKey) return; // new tab: normal behaviour
+    event.preventDefault();
+    event.stopPropagation();
+    if (await saveNow()) router.push(link.getAttribute("href") ?? mentorRoutes.onboarding);
+  }
+
+  /** "Save & exit": saves, logs out on this browser and opens the login page. The answers are there at the next login. */
+  async function saveAndExit() {
+    setLeaving(true);
+    setExitFailed(false);
+    try {
+      if (!saveNow || (await saveNow())) return await logOut("mentor"); // the button stays busy while the login page loads
+    } catch {
+      setExitFailed(true);
+    }
+    setLeaving(false);
+  }
+
   return (
-    <div className="bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
+    <div onClickCapture={saveThenFollow} className="bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
       {/* Top bar. Phones: ✕ (save & exit), page title, "Saved". Larger: brand + Mentor badge, "Save & exit". */}
       <header className="sticky top-0 z-40 bg-surface-card/95 backdrop-blur border-b border-border-subtle">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-          <Link href={mentorRoutes.dashboard} aria-label="Save and exit" className="sm:hidden w-10 h-10 -ml-2 rounded-lg flex items-center justify-center text-on-surface hover:bg-surface-container-low">
+          <button type="button" disabled={leaving} onClick={() => void saveAndExit()} aria-label="Save and exit" className="sm:hidden w-10 h-10 -ml-2 rounded-lg flex items-center justify-center text-on-surface hover:bg-surface-container-low disabled:opacity-60">
             <Icon name="close" size={24} />
-          </Link>
+          </button>
           <span className="sm:hidden flex-1 text-center text-title text-text-heading truncate">{mobileTitle}</span>
           <div className="hidden sm:flex items-center gap-2.5 min-w-0">
             <BrandMark size={32} />
             <span className="text-title text-text-heading truncate">AECO Collective</span>
             <span className="px-2 py-0.5 rounded-full bg-primary-container text-on-primary text-label-sm uppercase tracking-wider">Mentor</span>
           </div>
-          <AutosaveChip saving={saving} savedAt={savedAt} mobile />
-          <Link href={mentorRoutes.dashboard} className="hidden sm:inline-flex text-label-md text-secondary hover:text-primary hover:underline">
+          <AutosaveChip saving={saving} savedAt={savedAt} failed={notSaved} mobile />
+          <button type="button" disabled={leaving} onClick={() => void saveAndExit()} className="hidden sm:inline-flex text-label-md text-secondary hover:text-primary hover:underline disabled:opacity-60">
             Save &amp; exit
-          </Link>
+          </button>
         </div>
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3">
           <MentorStepper current={step} errorSteps={errorSteps ?? (errorCount > 0 ? [step] : undefined)} />
@@ -202,7 +239,7 @@ export function MentorWizardFrame({
                 <h1 className="text-headline-md text-text-heading">{title}</h1>
                 <p className="text-body-md text-text-caption mt-1">{subtitle}</p>
               </div>
-              <AutosaveChip saving={saving} savedAt={savedAt} />
+              <AutosaveChip saving={saving} savedAt={savedAt} failed={notSaved} />
             </div>
             {children}
           </>
@@ -216,7 +253,7 @@ export function MentorWizardFrame({
                   <h1 className="text-headline-md text-text-heading">{title}</h1>
                   <p className="text-body-md text-text-caption mt-1">{subtitle}</p>
                 </div>
-                <AutosaveChip saving={saving} savedAt={savedAt} />
+                <AutosaveChip saving={saving} savedAt={savedAt} failed={notSaved} />
               </div>
             )}
             {children}
@@ -238,9 +275,9 @@ export function MentorWizardFrame({
               <span>Back</span>
             </button>
           )}
-          <Link href={mentorRoutes.dashboard} className="hidden sm:flex h-11 px-4 rounded-lg text-label-md text-secondary hover:bg-surface-container-low items-center ml-auto">
+          <button type="button" disabled={leaving} onClick={() => void saveAndExit()} className="hidden sm:flex h-11 px-4 rounded-lg text-label-md text-secondary hover:bg-surface-container-low items-center ml-auto disabled:opacity-60">
             Save &amp; exit
-          </Link>
+          </button>
           <button
             type={onNext ? "button" : "submit"}
             form={onNext ? undefined : form}

@@ -8,15 +8,15 @@ const NOTE_MIN = 30;
 const NOTE_MAX = 500;
 const FOCUS_MAX = 3;
 
-/** Extra focus areas offered after the startup's own "help needed" areas. */
-const EXTRA_FOCUS = ["Go-to-market", "Pilot projects", "Pricing", "Operations", "Fundraising"];
+/** The areas a mentor can offer to help with. */
+const FOCUS_OPTIONS = ["Product-market fit", "Go-to-market", "Pilot projects", "Pricing", "Operations", "Fundraising"];
 
 /**
  * "Offer to mentor" pop-up (Mentor PRD M-29): a bottom sheet on phones, a centred card from 768px.
  * Built on the browser's <dialog>, so Tab stays inside, Esc closes it and focus returns to the button.
  *
  * The offer goes to AmpliNxt, never to the startup. Checks: a note of 30 to 500 characters and 1 to 3
- * focus areas. The server checks again (PRODUCTION).
+ * focus areas. The database checks again.
  */
 export function OfferDialog({ startup, open, onClose, onSend }: { startup: DirectoryStartup; open: boolean; onClose: () => void; onSend: (focus: string[], note: string) => Promise<void> }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -58,9 +58,8 @@ export function OfferDialog({ startup, open, onClose, onSend }: { startup: Direc
 }
 
 function OfferForm({ startup, onClose, onSend }: { startup: DirectoryStartup; onClose: () => void; onSend: (focus: string[], note: string) => Promise<void> }) {
-  const focusOptions = [...startup.help, ...EXTRA_FOCUS].filter((value, index, all) => all.indexOf(value) === index);
   const [note, setNote] = useState("");
-  const [chosen, setChosen] = useState<string[]>(() => startup.help.slice(0, FOCUS_MAX)); // start with the startup's own help areas ticked
+  const [chosen, setChosen] = useState<string[]>([]);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const summary = useRef<HTMLDivElement>(null);
@@ -79,6 +78,7 @@ function OfferForm({ startup, onClose, onSend }: { startup: DirectoryStartup; on
     }
     setSending(true);
     await onSend(chosen.slice(0, FOCUS_MAX), note.trim().slice(0, NOTE_MAX));
+    setSending(false); // the pop-up is closed by now; this only matters if it stays open
   }
 
   return (
@@ -143,7 +143,7 @@ function OfferForm({ startup, onClose, onSend }: { startup: DirectoryStartup; on
             <span id="od-focus-help" className="text-body-sm text-text-caption">Choose 1 to 3.</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {focusOptions.map((value) => {
+            {FOCUS_OPTIONS.map((value) => {
               const on = chosen.includes(value);
               const atMax = !on && chosen.length >= FOCUS_MAX; // 3 chosen: the rest are disabled until one is removed
               return (

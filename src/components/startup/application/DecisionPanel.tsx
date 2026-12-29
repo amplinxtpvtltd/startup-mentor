@@ -54,6 +54,13 @@ export function DecisionPanel({ decision, startupName, onboarded }: { decision: 
           </span>
           <h2 className="text-headline-sm text-text-heading mt-2">{look.title}</h2>
           <p className="text-body-md text-text-caption mt-1">{body}</p>
+          {/* What AmpliNxt wrote with the decision */}
+          {decision.reason && (
+            <p className="text-body-md text-on-surface mt-2 break-words">
+              <span className="text-label-md">{decision.result === "not-selected" ? "Reason: " : "Note from AmpliNxt: "}</span>
+              {decision.reason}
+            </p>
+          )}
         </div>
         {decision.result === "selected" && (
           <ButtonLink href={startupRoutes.onboarding} className="shrink-0">

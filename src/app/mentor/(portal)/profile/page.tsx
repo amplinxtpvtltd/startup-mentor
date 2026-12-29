@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { MentorProfileScreen } from "@/components/mentor/profile/MentorProfileScreen";
-import { getMentorProfile } from "@/lib/mentor/profile";
+import { getMentorProfile } from "@/lib/mentor/profile.data";
 
 export const metadata: Metadata = { title: "Profile" };
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { formatFileSize } from "@/lib/startup/onboarding";
-import { DOC_RULES, type DocId, type DocRule, type PendingChange, type StoredDoc } from "@/lib/startup/profile";
+import { DOC_RULES, type DocId, type DocRule, type PendingChange, type PickedDoc, type StoredDoc } from "@/lib/startup/profile";
 
 /** True when the picked file is an allowed type (by MIME type or by its ending). */
 function typeAllowed(rule: DocRule, file: File): boolean {
@@ -28,9 +28,9 @@ export function DocumentsEditor({
   onPick,
 }: {
   documents: Partial<Record<DocId, StoredDoc>>;
-  picked: Partial<Record<DocId, StoredDoc>>;
+  picked: Partial<Record<DocId, PickedDoc>>;
   pending: PendingChange[];
-  onPick: (id: DocId, file: StoredDoc) => void;
+  onPick: (id: DocId, file: PickedDoc) => void;
 }) {
   const [error, setError] = useState("");
 
@@ -39,7 +39,7 @@ export function DocumentsEditor({
     if (!typeAllowed(rule, file)) return setError(`${rule.label}: this file type is not allowed.`);
     if (file.size > rule.maxMB * 1024 * 1024) return setError(`${rule.label}: the file is ${formatFileSize(file.size)}. The limit is ${rule.maxMB} MB.`);
     setError("");
-    onPick(rule.id, { name: file.name.slice(0, 120), size: file.size });
+    onPick(rule.id, { name: file.name.slice(0, 120), size: file.size, file });
   }
 
   return (

@@ -3,6 +3,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { parseRole, ROLES, type Role } from "@/lib/auth/role";
 import { signupPath } from "@/lib/auth/routes";
+import { googleReady, phoneStepReady } from "@/lib/auth/flow";
 
 export const metadata: Metadata = { title: "Sign up" };
 
@@ -30,6 +31,8 @@ export default async function SignupPage({
         role={role}
         roleHrefs={roleHrefs}
         googleError={googleError}
+        googleReady={await googleReady()}
+        phoneStep={phoneStepReady()}
       />
     </AuthShell>
   );

@@ -5,7 +5,7 @@ import type { DirectoryStartup, Interest } from "@/lib/mentor/types";
  * in one place and the screen only draws the result.
  */
 
-export type GroupKey = "stage" | "category" | "city" | "help";
+export type GroupKey = "stage" | "category" | "city" | "domains";
 
 export interface FilterGroup {
   key: GroupKey;
@@ -17,12 +17,12 @@ export interface FilterGroup {
 }
 
 export type Picked = Record<GroupKey, string[]>;
-export const emptyPicked = (): Picked => ({ stage: [], category: [], city: [], help: [] });
+export const emptyPicked = (): Picked => ({ stage: [], category: [], city: [], domains: [] });
 
 export const SORTS = ["recommended", "newest", "name"] as const;
 export type Sort = (typeof SORTS)[number];
 
-const STAGE_ORDER = ["Idea", "Prototype", "MVP", "Early revenue"];
+const STAGE_ORDER = ["Idea", "Prototype", "MVP", "Early revenue", "Growth"];
 
 /** The four filter groups. Stage has a fixed order; the others list the most common option first, then A to Z. */
 export function buildGroups(directory: DirectoryStartup[]): FilterGroup[] {
@@ -30,7 +30,7 @@ export function buildGroups(directory: DirectoryStartup[]): FilterGroup[] {
     { key: "stage", label: "Stage", order: STAGE_ORDER, of: (s) => [s.stage] },
     { key: "category", label: "Category", of: (s) => [s.category] },
     { key: "city", label: "City", of: (s) => [s.city] },
-    { key: "help", label: "Help needed", of: (s) => s.help },
+    { key: "domains", label: "Innovation domains", of: (s) => s.domains },
   ];
   return defs.map((def) => {
     const count: Record<string, number> = {};

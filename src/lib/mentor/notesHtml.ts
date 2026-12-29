@@ -9,7 +9,7 @@
  * dropped together with their content, and unknown tags keep only their text.
  *
  * The result is a small tree (`NoteNode`) that React draws as ordinary elements. No `dangerouslySetInnerHTML`.
- * The server must run the same rules again before it stores the notes (PRODUCTION).
+ * The database refuses notes with any other tag or attribute (check on `session_notes`).
  */
 
 export type NoteTag = "strong" | "em" | "ul" | "ol" | "li" | "p" | "br";

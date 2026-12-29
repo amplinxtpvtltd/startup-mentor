@@ -1,7 +1,11 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
+import { leaveWizard } from "@/lib/auth/api";
 import { startupRoutes } from "@/lib/portal/routes";
 import { WIZARD_STEP_COUNT } from "@/lib/startup/registration";
 import { WizardStepper } from "./WizardStepper";
@@ -17,6 +21,9 @@ const WIDTH = { "3xl": "max-w-3xl", "4xl": "max-w-4xl", "5xl": "max-w-5xl" } as 
  * `form` is the id of the step's <form>; the Next button submits it from the bottom bar.
  * `saving` / `failed` drive the autosave indicator ("Saving…", "All changes saved", or a warning
  * when the latest changes could not be saved).
+ *
+ * `saveNow` saves the open answers. The frame waits for it before it follows a link to another step
+ * (Back, stepper, Edit), so that step always shows the latest answers.
  */
 export function WizardFrame({
   step,
@@ -25,6 +32,7 @@ export function WizardFrame({
   form = "step-form",
   saving,
   failed = false,
+  saveNow,
   errorSteps,
   nextLabel,
   nextBusy = false,
@@ -41,6 +49,7 @@ export function WizardFrame({
   form?: string;
   saving: boolean;
   failed?: boolean;
+  saveNow?: () => Promise<boolean>;
   errorSteps?: number[];
   nextLabel?: string;
   nextBusy?: boolean;
@@ -60,8 +69,37 @@ export function WizardFrame({
   children: ReactNode;
 }) {
   const last = step === WIZARD_STEP_COUNT;
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
+  const [exitFailed, setExitFailed] = useState(false);
+
+  /** A click on a link to another step: save first, then open it. When saving fails the founder stays here. */
+  async function saveThenFollow(event: MouseEvent) {
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="/startup/register"]');
+    if (!link || !saveNow || event.ctrlKey || event.metaKey || event.shiftKey) return; // new tab: normal behaviour
+    event.preventDefault();
+    event.stopPropagation();
+    if (await saveNow()) router.push(link.getAttribute("href") ?? startupRoutes.register);
+  }
+
+  /** "Save & exit": saves, logs out on this browser and opens the login page. The answers are there at the next login. */
+  async function handleExit() {
+    setLeaving(true);
+    setExitFailed(false);
+    try {
+      if (!saveNow || (await saveNow())) {
+        const { next } = await leaveWizard();
+        window.location.assign(next);
+        return; // keep the button busy while the login page loads
+      }
+    } catch {
+      setExitFailed(true);
+    }
+    setLeaving(false);
+  }
+
   return (
-    <>
+    <div className="contents" onClickCapture={saveThenFollow}>
       {/* Top bar: brand + autosave */}
       <header className="sticky top-0 z-40 bg-surface-card/95 backdrop-blur border-b border-border-subtle">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
@@ -70,7 +108,7 @@ export function WizardFrame({
             <span className="text-title text-text-heading truncate">AECO Collective</span>
           </div>
           <div className="flex items-center gap-1.5 text-body-sm text-text-caption shrink-0" aria-live="polite">
-            {failed ? (
+            {failed || exitFailed ? (
               <>
                 <Icon name="cloud_off" size={18} className="text-status-error" />
                 <span className="text-status-error">Not saved. Check your connection.</span>
@@ -119,9 +157,9 @@ export function WizardFrame({
               <span>Back</span>
             </Link>
           )}
-          <Link href={startupRoutes.dashboard} className="h-11 px-3 sm:px-4 rounded-lg text-label-md text-secondary hover:bg-surface-container-low flex items-center ml-auto">
+          <button type="button" onClick={handleExit} disabled={leaving || nextBusy} className="h-11 px-3 sm:px-4 rounded-lg text-label-md text-secondary hover:bg-surface-container-low flex items-center ml-auto disabled:opacity-60">
             Save &amp; exit
-          </Link>
+          </button>
           <button
             type={onSubmit ? "button" : "submit"}
             form={onSubmit ? undefined : form}
@@ -138,6 +176,6 @@ export function WizardFrame({
           </button>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

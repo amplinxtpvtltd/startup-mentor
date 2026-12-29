@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { CATEGORIES, DOMAINS, FUNDING, STAGE_DETAILS } from "@/lib/startup/options";
-import { EMPTY_STEP3, saveRegistrationDraft, type Step3Draft } from "@/lib/startup/registration";
+import { saveRegistrationDraft, type Step3Draft } from "@/lib/startup/registration";
 import { useAutosave } from "@/lib/useAutosave";
 import styles from "./step3.module.css";
 import { WizardFrame } from "./WizardFrame";
@@ -15,19 +15,19 @@ const TITLE = "Category & stage";
 const SUBTITLE = "What you build and how far along you are.";
 
 /** Step 3 of the registration wizard: Category & stage (Startup PRD S-07). */
-export function Step3Form({ serverDraft }: { serverDraft: Step3Draft | null }) {
+export function Step3Form({ serverDraft }: { serverDraft: Step3Draft }) {
   return <Step3Editor serverDraft={serverDraft} />;
 }
 
 type Errors = { category?: boolean; domains?: boolean; stage?: boolean; funding?: boolean };
 
-function Step3Editor({ serverDraft }: { serverDraft: Step3Draft | null }) {
+function Step3Editor({ serverDraft }: { serverDraft: Step3Draft }) {
   const router = useRouter();
   // Start from the draft the server saved, or from blank answers.
-  const [form, setForm] = useState<Step3Draft>(() => serverDraft ?? EMPTY_STEP3);
+  const [form, setForm] = useState<Step3Draft>(() => serverDraft);
   const [errors, setErrors] = useState<Errors>({});
   const [stageOpen, setStageOpen] = useState(false); // phones: the folded stage cards
-  const { saving, failed } = useAutosave(saveStep3, form);
+  const { saving, failed, saveNow } = useAutosave(saveStep3, form);
   const toggleButton = useRef<HTMLButtonElement>(null);
   const cards = useRef<HTMLDivElement>(null);
 
@@ -40,6 +40,14 @@ function Step3Editor({ serverDraft }: { serverDraft: Step3Draft | null }) {
     clear("domains");
   }
 
+  /** All answers are fine: save them, then open step 4. When saving fails the founder stays here and sees the warning. */
+  const [leaving, setLeaving] = useState(false);
+  async function goNext() {
+    setLeaving(true);
+    if (await saveNow()) router.push(startupRoutes.registerStep(4));
+    else setLeaving(false);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const found: Errors = {
@@ -50,7 +58,7 @@ function Step3Editor({ serverDraft }: { serverDraft: Step3Draft | null }) {
     };
     setErrors(found);
     if (!Object.values(found).some(Boolean)) {
-      router.push(startupRoutes.registerStep(4));
+      void goNext();
       return;
     }
     requestAnimationFrame(() => {
@@ -65,7 +73,7 @@ function Step3Editor({ serverDraft }: { serverDraft: Step3Draft | null }) {
   }
 
   return (
-    <WizardFrame step={3} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} width="4xl" spaced>
+    <WizardFrame step={3} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} saveNow={saveNow} nextBusy={leaving} width="4xl" spaced>
       <form id="step-form" onSubmit={handleSubmit} noValidate className="space-y-8">
         {/* Primary category (admin-managed list in production) */}
         <div className="max-w-md">

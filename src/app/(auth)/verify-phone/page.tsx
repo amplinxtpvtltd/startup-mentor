@@ -1,35 +1,12 @@
-import type { Metadata } from "next";
-import { AuthShell } from "@/components/auth/AuthShell";
-import { OtpScreen } from "@/components/auth/OtpScreen";
+import { redirect } from "next/navigation";
 import { parseRole } from "@/lib/auth/role";
-import { getCodeTarget } from "@/lib/auth/api";
-
-export const metadata: Metadata = { title: "Verify your phone number" };
+import { afterSignupPath } from "@/lib/auth/routes";
 
 /**
- * Phone code screen (/verify-phone), the last signup step.
- * `?flow=google` means the person signed up with Google (two steps instead of three).
- *
- * PRODUCTION: the phone number to show comes from the signup session on the server.
+ * Phone code check (Startup PRD S-03a, Mentor PRD M-05).
+ * Switched off: no SMS / WhatsApp provider is chosen yet, so nobody can receive a code (`phoneStepReady`
+ * in `lib/auth/flow.ts`). An old link goes on to the first page after signup, which checks the login itself.
  */
-export default async function VerifyPhonePage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const query = await searchParams;
-  const role = parseRole(query.role);
-  const flow = query.flow === "google" ? "google" : "email";
-  const maskedTarget = await getCodeTarget("phone"); // masked number from the server session
-
-  return (
-    <AuthShell role={role}>
-      <OtpScreen
-        kind="phone"
-        role={role}
-        flow={flow}
-        maskedTarget={maskedTarget}
-      />
-    </AuthShell>
-  );
+export default async function VerifyPhonePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(afterSignupPath(parseRole((await searchParams).role)));
 }

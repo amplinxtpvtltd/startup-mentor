@@ -23,12 +23,15 @@ export function AssociationEndedScreen({ ended }: { ended: EndedAssociation }) {
           <p className="text-body-lg text-on-surface-variant max-w-md mb-8">You can still view your past startups and sessions.</p>
           <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
             <Link href={mentorRoutes.profile} className="h-11 px-6 rounded-lg bg-primary-container text-on-primary text-label-md inline-flex items-center justify-center gap-2 shadow-sm hover:bg-primary-hover">
-              <span>View association</span>
+              <span>View profile</span>
               <Icon name="arrow_forward" size={18} />
             </Link>
+            {/* Shown only when the support address is set (NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL) */}
+            {MENTOR_SUPPORT_EMAIL && (
             <a href={`mailto:${MENTOR_SUPPORT_EMAIL}?subject=${encodeURIComponent("Rejoin AmpliNxt as a mentor")}`} className="h-11 px-5 rounded-lg text-primary-container text-label-md inline-flex items-center justify-center gap-1.5 hover:bg-surface-container-low">
               <span>Contact AmpliNxt to rejoin</span>
             </a>
+            )}
           </div>
         </section>
 
@@ -62,7 +65,7 @@ export function AssociationEndedScreen({ ended }: { ended: EndedAssociation }) {
         {/* What changed: a plain explanation of what is locked */}
         <p className="px-4 py-3 rounded-lg bg-surface-container-low text-body-sm text-on-surface-variant flex items-start gap-2">
           <Icon name="lock" size={18} className="text-secondary shrink-0" />
-          <span>AmpliNxt won&apos;t assign new startups or schedule sessions while your association is inactive. Startup requests and closure are locked.</span>
+          <span>AmpliNxt won&apos;t assign new startups or schedule sessions while your association is inactive. &quot;Find startups&quot; is locked.</span>
         </p>
       </div>
     </div>

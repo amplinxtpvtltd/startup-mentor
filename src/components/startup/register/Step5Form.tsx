@@ -1,79 +1,74 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { startupRoutes } from "@/lib/portal/routes";
-import { EMPTY_STEP5, REGISTRATION_DOCS, saveRegistrationDraft, type RegistrationDoc, type Step5Draft } from "@/lib/startup/registration";
-import { useAutosave } from "@/lib/useAutosave";
-import { DocumentRow, type PickedFile } from "./DocumentRow";
+import { REGISTRATION_DOCS, removeRegistrationDoc, uploadRegistrationDoc, type RegistrationDoc, type Step5Draft } from "@/lib/startup/registration";
+import { DocumentRow } from "./DocumentRow";
 import { WizardFrame } from "./WizardFrame";
 
-const saveStep5 = (data: Step5Draft) => saveRegistrationDraft(5, data);
 const TITLE = "Documents";
 const SUBTITLE = "Upload your pitch deck and company documents.";
 
 type DocId = RegistrationDoc["id"];
-type Files = Partial<Record<DocId, PickedFile>>;
 
-/** Step 5 of the registration wizard: Documents (Startup PRD S-07). */
-export function Step5Form({ serverDraft }: { serverDraft: Step5Draft | null }) {
-  return <Step5Editor serverDraft={serverDraft} />;
-}
-
-function Step5Editor({ serverDraft }: { serverDraft: Step5Draft | null }) {
+/**
+ * Step 5 of the registration wizard: Documents (Startup PRD S-07).
+ * There is no draft here: a file is uploaded and recorded as soon as it is picked, and removed at once by Remove.
+ */
+export function Step5Form({ serverDraft }: { serverDraft: Step5Draft }) {
   const router = useRouter();
-  const [files, setFiles] = useState<Files>(() => {
-    const source = serverDraft ?? EMPTY_STEP5; // the server's saved draft, or no files
-    const start: Files = {};
-    for (const doc of REGISTRATION_DOCS) {
-      const saved = source[doc.id];
-      if (saved) start[doc.id] = { name: saved.name, size: saved.size };
-    }
-    return start;
-  });
+  const [files, setFiles] = useState<Step5Draft>(serverDraft);
+  // The documents that are being uploaded or removed right now.
+  const [busy, setBusy] = useState<ReadonlySet<DocId>>(new Set());
   const [errors, setErrors] = useState<Partial<Record<DocId, string>>>({});
   const rows = useRef<Partial<Record<DocId, HTMLDivElement | null>>>({});
 
-  // What is saved: names and sizes only (the temporary preview links never leave this browser).
-  const draft = useMemo<Step5Draft>(() => {
-    const meta: Step5Draft = {};
-    for (const doc of REGISTRATION_DOCS) {
-      const file = files[doc.id];
-      if (file) meta[doc.id] = { name: file.name, size: file.size };
-    }
-    return meta;
-  }, [files]);
-  const { saving, failed } = useAutosave(saveStep5, draft);
-
-  // Free the temporary preview links when the screen closes.
-  const filesRef = useRef(files);
+  // Free the temporary preview links (made for files picked in this visit) when the screen closes.
+  const previews = useRef<string[]>([]);
   useEffect(() => {
-    filesRef.current = files;
-  }, [files]);
-  useEffect(
-    () => () => {
-      Object.values(filesRef.current).forEach((f) => f?.url && URL.revokeObjectURL(f.url));
-    },
-    [],
-  );
+    const links = previews.current;
+    return () => links.forEach((link) => URL.revokeObjectURL(link));
+  }, []);
+
+  /** Runs one upload or removal: row busy, old error gone, and a message in the row when it fails. */
+  async function run(doc: RegistrationDoc, work: () => Promise<void>, message: string) {
+    if (busy.has(doc.id)) return;
+    setBusy((current) => new Set(current).add(doc.id));
+    setErrors((current) => ({ ...current, [doc.id]: "" }));
+    try {
+      await work();
+    } catch {
+      setErrors((current) => ({ ...current, [doc.id]: message }));
+    } finally {
+      setBusy((current) => new Set([...current].filter((id) => id !== doc.id)));
+    }
+  }
 
   const requiredDocs = REGISTRATION_DOCS.filter((d) => d.required);
   const readyCount = requiredDocs.filter((d) => files[d.id]).length;
 
-  function pick(doc: RegistrationDoc, file: File) {
-    const old = files[doc.id]?.url;
-    if (old) URL.revokeObjectURL(old);
-    setFiles({ ...files, [doc.id]: { name: file.name, size: file.size, url: URL.createObjectURL(file) } });
-    setErrors({ ...errors, [doc.id]: "" });
-  }
+  const pick = (doc: RegistrationDoc, file: File) =>
+    run(
+      doc,
+      async () => {
+        const saved = await uploadRegistrationDoc(doc.id, file, files[doc.id]?.path);
+        const url = URL.createObjectURL(file);
+        previews.current.push(url);
+        setFiles((current) => ({ ...current, [doc.id]: { ...saved, url } }));
+      },
+      "The file could not be uploaded. Please try again.",
+    );
 
-  function remove(doc: RegistrationDoc) {
-    const old = files[doc.id]?.url;
-    if (old) URL.revokeObjectURL(old);
-    const next = { ...files };
-    delete next[doc.id];
-    setFiles(next);
-  }
+  const remove = (doc: RegistrationDoc) =>
+    run(
+      doc,
+      async () => {
+        await removeRegistrationDoc(doc.id, files[doc.id]?.path ?? "");
+        setFiles((current) => ({ ...current, [doc.id]: undefined }));
+      },
+      "The file could not be removed. Please try again.",
+    );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,9 +91,10 @@ function Step5Editor({ serverDraft }: { serverDraft: Step5Draft | null }) {
       key={doc.id}
       doc={doc}
       file={files[doc.id]}
+      busy={busy.has(doc.id)}
       error={errors[doc.id] ?? ""}
-      onPick={(file) => pick(doc, file)}
-      onRemove={() => remove(doc)}
+      onPick={(file) => void pick(doc, file)}
+      onRemove={() => void remove(doc)}
       onError={(message) => setErrors({ ...errors, [doc.id]: message })}
       rowRef={(element) => {
         rows.current[doc.id] = element;
@@ -107,7 +103,7 @@ function Step5Editor({ serverDraft }: { serverDraft: Step5Draft | null }) {
   );
 
   return (
-    <WizardFrame step={5} title={TITLE} subtitle={SUBTITLE} saving={saving} failed={failed} hideTitle>
+    <WizardFrame step={5} title={TITLE} subtitle={SUBTITLE} saving={busy.size > 0} nextBusy={busy.size > 0} hideTitle>
       <div className="flex items-start justify-between gap-3 mb-6">
         <div>
           <h1 className="text-headline-md text-text-heading">{TITLE}</h1>

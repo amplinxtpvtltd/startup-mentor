@@ -102,6 +102,8 @@ export function ForgotPasswordFlow({
       } else if (result.status === "locked") {
         setLocked(true);
         setCodeError(null);
+      } else if (result.status === "expired") {
+        setCodeError("This code has expired. Send a new code.");
       } else {
         const left = result.attemptsLeft;
         setCodeError(`Incorrect code. ${left} attempt${left === 1 ? "" : "s"} left.`);
