@@ -129,7 +129,7 @@ export function HeroIcon({ children }: { children: ReactNode }) {
 }
 
 /** Screen title with an optional grey line under it. */
-export function ScreenTitle({ title, children }: { title: string; children?: ReactNode }) {
+export function ScreenTitle({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
     <div className="text-center mb-6">
       <h1 className="text-headline-md text-text-heading mb-1.5">{title}</h1>

@@ -20,17 +20,17 @@ import { GoogleButton } from "./GoogleButton";
 import { RoleSwitch } from "./RoleSwitch";
 
 /** Words that change with the role. */
-const COPY: Record<Role, { title: string; emailLabel: string; emailPlaceholder: string; newHere: string; register: string }> =
+const COPY: Record<Role, { word: string; emailLabel: string; emailPlaceholder: string; newHere: string; register: string }> =
   {
     startup: {
-      title: "Log in to your startup account",
+      word: "startup", // in "Log in to your … account"
       emailLabel: "Work Email",
       emailPlaceholder: "founder@startup.com",
       newHere: "New here?",
       register: "Register your Startup",
     },
     mentor: {
-      title: "Log in to your mentor account",
+      word: "mentor",
       emailLabel: "Email",
       emailPlaceholder: "name@company.com",
       newHere: "New mentor?",
@@ -145,7 +145,8 @@ export function LoginForm({
   return (
     <>
       <RoleSwitch role={role} hrefs={roleHrefs} />
-      <ScreenTitle title={copy.title} />
+      {/* The line stands still when the role is switched; only this word changes. */}
+      <ScreenTitle title={<>Log in to your <span className="m-word">{copy.word}</span> account</>} />
 
       {/* Lock message: only after the 5th failed attempt, while the lock is active. */}
       {locked && (

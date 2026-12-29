@@ -413,6 +413,9 @@ button:has(> .m-tick) {
   /* ---------- Login and signup card ---------- */
   .m-brand { animation: m-down 0.5s var(--m-ease) backwards; }
   .m-card { animation: m-rise 0.55s var(--m-ease) 0.08s backwards; }
+  /* The title moves in with its card, not a second time when Startup / Mentor is switched. Only the role word fades in. */
+  .m-card h1 { animation: none; }
+  .m-word { animation: m-fade 0.3s ease-out backwards; }
 
   /* ---------- Wizards: the next step slides in from the right, the previous one from the left ---------- */
   html[data-step-move="forward"] main > section.bg-surface-card { animation: m-from-right 0.4s var(--m-ease) backwards; }
