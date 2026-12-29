@@ -2,16 +2,16 @@
  * Auth API: the ONE place where the auth screens talk to the backend.
  *
  * Screens call only these functions and never know how they work.
- * No backend is connected yet: every function below is a stub that calls
- * `notConnected(...)` and throws until the real Supabase code is written.
- * Each screen already catches that error and shows its normal error message.
+ * Connected: `login` (Supabase Auth, email + password).
+ * Not connected yet: every other function below is a stub that calls `notConnected(...)`
+ * and throws until its Supabase code is written. Each screen already catches that error
+ * and shows its normal error message.
  *
- * ---- Before go-live (PRODUCTION: replace each body) ----
- *  - Use the Supabase Auth client from `@/lib/supabase` (added in the backend step).
- *  - login(): signInWithPassword, then read the role from the returned token and
- *    compare it with `input.role`. Check the role ONLY AFTER the password is correct,
- *    so the "wrong role" message never reveals whether an email exists.
- *  - Lockout counters and the risk check (new device) run on the server (Redis).
+ * ---- Still to do before go-live ----
+ *  - Lockout counters and the risk check (new device -> login code) run on the server
+ *    (Redis, System Design). Until then login never answers "otp_required", and "locked"
+ *    only comes from Supabase's own rate limit.
+ *  - Signup, codes, Google and password reset: replace each stub below.
  *  - Never log passwords, codes or tokens.
  */
 import type { SignupFlow } from "./routes";
@@ -27,12 +27,55 @@ import type {
   SignupResult,
 } from "./types";
 import { notConnected } from "@/lib/backend";
+import { createClient } from "@/lib/supabase/client";
+import { isRole } from "./role";
 
 /** Email + password login. `role` is the switch value the person chose. */
 export async function login(input: { role: Role; email: string; password: string }): Promise<LoginResult> {
-// Not connected yet: replace with the Supabase call described above.
-  void input;
-  return notConnected("login");
+  const supabase = createClient();
+
+  // 1. Check the password with Supabase Auth. On success the session is saved in cookies.
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: input.email.trim(),
+    password: input.password,
+  });
+
+  if (error) {
+    // Wrong email OR wrong password: one answer for both, so nobody learns which emails exist.
+    if (error.code === "invalid_credentials") return { status: "invalid_credentials" };
+    // Supabase's own rate limit (too many tries): show the "locked" message.
+    if (error.code === "over_request_rate_limit" || error.status === 429) return { status: "locked" };
+    // Anything else (network, server, email not confirmed): the screen shows its safe message.
+    throw error;
+  }
+
+  // 2. Only now, with the password proven, read the account's real role. It comes from the
+  //    person's own `profiles` row (RLS: a person reads only their own row), never from the switch.
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("role, status")
+    .eq("id", data.user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    await supabase.auth.signOut();
+    throw profileError;
+  }
+
+  // No profile, a suspended account, or an AmpliNxt team account (they use the Superadmin
+  // panel): sign out again and give the same answer as a wrong password.
+  if (!profile || profile.status !== "active" || !isRole(profile.role)) {
+    await supabase.auth.signOut();
+    return { status: "invalid_credentials" };
+  }
+
+  // 3. Right password, other portal: sign out and point the person to the right login form.
+  if (profile.role !== input.role) {
+    await supabase.auth.signOut();
+    return { status: "wrong_role", actualRole: profile.role };
+  }
+
+  return { status: "ok" };
 }
 
 /**

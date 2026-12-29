@@ -5,6 +5,7 @@
 #   1. check   lint + typecheck (in a throw-away Node container)
 #   2. deploy  build the image, replace the running container, wait until it is
 #              healthy; if it is not, put the previous container back (rollback)
+#   (between them: migrate = database changes; last: seed_demo = demo logins, prototype only)
 #
 # Runs ONLY on the runner installed on the VM (tag "vm", shell executor,
 # protected branches only). That runner can control Docker, which is
@@ -15,6 +16,7 @@
 #   NEXT_PUBLIC_SUPABASE_URL              browser-safe, written into the build
 #   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY  browser-safe, written into the build
 #   SUPABASE_DB_PASSWORD                  database password for the migrate job (Masked and hidden)
+#   DEMO_USER_PASSWORD                    password of the demo logins, 12+ characters (Masked and hidden)
 # The secret key (SUPABASE_SECRET_KEY) is not passed yet because the app does
 # not use it yet. When it does, pass it at run time with -e, never at build.
 # ---------------------------------------------------------------------------
@@ -23,6 +25,7 @@ stages:
   - check
   - migrate
   - deploy
+  - seed
 
 variables:
   APP_NAME: mentor-startup                  # container and image name on the VM
@@ -189,3 +192,30 @@ deploy:
       docker rm -f "$APP_NAME-previous" >/dev/null 2>&1 || true
       docker image ls "$APP_NAME" --format '{{.Tag}}' | tail -n +4 | xargs -r -I{} docker rmi "$APP_NAME:{}" >/dev/null 2>&1 || true
       echo "Deployed $IMAGE on port $APP_PORT"
+
+# 4. PROTOTYPE ONLY – remove before release (this job, its stage and supabase/seed/).
+#    Creates the demo startup and demo mentor logins in the review database.
+#    - Runs only when the seed file changes, because each run RESETS the demo accounts.
+#      To reset them by hand, press "Retry" on this job.
+#    - allow_failure: a problem here never blocks or undoes the deploy.
+#    - The passwords reach psql through the environment, never the command line or the log.
+seed_demo:
+  stage: seed
+  tags: [vm]
+  resource_group: vm-supabase-db
+  allow_failure: true
+  rules:
+    - changes:
+        - supabase/seed/dev_demo_users.sql
+  script:
+    - |
+      set -eu
+      : "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD in GitLab CI/CD variables}"
+      : "${DEMO_USER_PASSWORD:?Set DEMO_USER_PASSWORD (12+ characters) in GitLab CI/CD variables, then press Retry}"
+      export PGPASSWORD="$SUPABASE_DB_PASSWORD" DEMO_USER_PASSWORD
+
+      # The first line makes psql read the demo password from its own environment.
+      { printf '%s\n' '\set demo_password `printf %s "$DEMO_USER_PASSWORD"`'; cat supabase/seed/dev_demo_users.sql; } \
+        | docker exec -i -e PGPASSWORD -e DEMO_USER_PASSWORD "$DB_CONTAINER" \
+            psql -h 127.0.0.1 -U postgres -d postgres -X -q -v ON_ERROR_STOP=1 -f -
+      echo "Demo logins are ready"

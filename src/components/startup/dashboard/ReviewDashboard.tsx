@@ -8,7 +8,8 @@ import { useOpenNotifications } from "@/components/portal/portal-ui";
 import { daysUntilIst, formatDayDate, formatDayMonth, formatDayOfMonth, formatMonthShort, formatWeekdayShort } from "@/lib/datetime";
 import { startupRoutes } from "@/lib/portal/routes";
 import { usePortalSession, useStartupSession } from "@/lib/portal/session-context";
-import { confirmPrimaryRoundAttendance, type ReviewDashboard as ReviewData } from "@/lib/startup/dashboard";
+import type { ReviewDashboard as ReviewData } from "@/lib/startup/dashboard";
+import { confirmPrimaryRoundAttendance } from "@/lib/startup/dashboardActions";
 import { StatusTracker, type TrackerStage } from "./StatusTracker";
 import { NotificationsCard } from "./NotificationsCard";
 
