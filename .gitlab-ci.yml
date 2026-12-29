@@ -18,10 +18,13 @@
 #   NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL      optional: address behind "Contact support" (hidden when empty)
 #   SUPABASE_DB_PASSWORD                  database password for the migrate job (Masked and hidden)
 #   DEMO_USER_PASSWORD                    password of the demo logins, 12+ characters (Masked and hidden)
+#
+# Not needed in GitLab: ci/server-settings.sh reads them from Supabase on this VM.
+# Add one only to use a different value:
 #   SUPABASE_SECRET_KEY                   server key: signup, login lock, codes (Masked and hidden)
-#   PORTAL_SITE_URL                       address people open, e.g. http://<vm-ip>:3000 (no "/" at the end)
+#   PORTAL_SITE_URL                       address people open (no "/" at the end); required once on HTTPS
 #   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
-#                                         company mailbox that sends the codes (password: Masked and hidden)
+#                                         mailbox that sends the codes (password: Masked and hidden)
 # The server-only ones are passed when the container STARTS (-e), never at build,
 # so they are not stored in the image.
 # ---------------------------------------------------------------------------
@@ -81,9 +84,10 @@ migrate:
     - |
       set -eu
       : "${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD in GitLab CI/CD variables}"
+      . ./ci/server-settings.sh   # server key, site address and mailbox, read from this VM
       # The deploy job needs these. Checked here too, so the database is never changed for a
       # version of the site that then cannot be deployed.
-      : "${SUPABASE_SECRET_KEY:?Set SUPABASE_SECRET_KEY in GitLab CI/CD variables - database not changed}"
+      : "${SUPABASE_SECRET_KEY:?Server key not found in Supabase - set SUPABASE_SECRET_KEY in GitLab - database not changed}"
       : "${PORTAL_SITE_URL:?Set PORTAL_SITE_URL in GitLab CI/CD variables - database not changed}"
       export PGPASSWORD="$SUPABASE_DB_PASSWORD"
 
@@ -149,7 +153,8 @@ deploy:
       : "${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in GitLab CI/CD variables}"
       : "${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in GitLab CI/CD variables}"
 
-      : "${SUPABASE_SECRET_KEY:?Set SUPABASE_SECRET_KEY in GitLab CI/CD variables (without it nobody can log in)}"
+      . ./ci/server-settings.sh   # server key, site address and mailbox, read from this VM
+      : "${SUPABASE_SECRET_KEY:?Server key not found in Supabase - set SUPABASE_SECRET_KEY in GitLab}"
       : "${PORTAL_SITE_URL:?Set PORTAL_SITE_URL in GitLab CI/CD variables}"
       # Without a mailbox the site runs, but signup and password codes cannot be sent.
       [ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_FROM:-}" ] || echo "WARNING: SMTP_HOST / SMTP_FROM are not set - no email codes will be sent"
