@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { finishButton } from "@/components/motion/buttonTick";
 import { Alert } from "@/components/ui/Alert";
 import { PrimaryButton } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -95,6 +96,7 @@ export function CompleteSignupForm({
         countryCode,
         phone,
       });
+      await finishButton();
       router.push(next);
     } catch {
       setFailed(true);

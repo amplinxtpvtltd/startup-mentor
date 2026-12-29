@@ -117,6 +117,20 @@ All colour and type tokens the prototype uses exist in `globals.css` (`text-body
 `text-status-warning`, `bg-warning-container`...). Inside the Mentor portal `status-warning` / `warning-container` are the
 darker amber automatically (`data-portal="mentor"`).
 
+### Motion
+
+All movement lives in `src/components/motion/`. New screens get it for free when they use the shared cards, buttons, tabs and pop-ups.
+
+- `motion.css`: every animation. Add new ones inside its "no-preference" block, so "Reduce motion" always gives a still page.
+- `SiteScene`: the building-site drawing. `AuthScene` (login, system pages), `WizardScene` (one floor per finished step), `SmallScene` (dashboard greeting, end of portal pages).
+- `useGlide` (sliding marker of tabs and menus), `CountUp` (dashboard numbers), `FlyingAvatar` (tile that flies from a list card to the profile).
+- `MovingList`: use it instead of `<ul>`, `<div>` or `<tbody>` for a list people filter or sort; rows glide to their new place.
+- `buttonTick`: the green tick on a main button. A success message (`showToast`) draws it by itself. Before leaving a page after a form: `await finishButton()`. Only after the server said yes.
+- `crane` + `CraneArrival`: login lifts the card, the dashboard cards are lowered in. `SlideToSubmit`: last registration step.
+- `NightScene`: the big moments only ("Application submitted", "Onboarding submitted", "You're selected"). `moments` tells the next page that it just happened; `AccessMoment` notices newly opened menu rows.
+- No animation library. Keep movement under half a second. The login crane and the big moments are the only exceptions: they play once, a tap or a key skips them, and a timer always ends them.
+- Not wanted: 3D, effects that follow the mouse, animated card borders, letter-by-letter text.
+
 ## 7. What you may and may not touch
 
 - Create files **only** inside the folders your task names (and new `src/lib/<portal>/<feature>.ts`, `src/demo/<portal>/<feature>.ts`,

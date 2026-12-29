@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MovingList } from "@/components/motion/MovingList";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
@@ -39,7 +40,7 @@ export function RequestsTab({ requests, mentors, onWithdraw }: { requests: Sessi
 
   return (
     <>
-      <ul className="flex flex-col gap-3">
+      <MovingList className="flex flex-col gap-3">
         {requests.map((request) => {
           const rejected = request.status === "rejected";
           return (
@@ -76,7 +77,7 @@ export function RequestsTab({ requests, mentors, onWithdraw }: { requests: Sessi
             </li>
           );
         })}
-      </ul>
+      </MovingList>
 
       <Modal open={confirming !== null} onClose={() => setConfirming(null)} title="Withdraw this session request?" icon="undo" size="sm">
         <p className="text-body-md text-text-caption">AmpliNxt will no longer review it. You can send a new request later.</p>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { MovingList } from "@/components/motion/MovingList";
 import { Icon } from "@/components/ui/Icon";
 import { MentorEmpty } from "@/components/mentor/MentorEmpty";
 import { formatNotificationTime, sameDayIst } from "@/lib/mentor/format";
@@ -99,7 +100,7 @@ export function MentorNotificationsScreen({ now, initialFilter }: { now: number;
               group.items.length > 0 && (
                 <section key={group.label}>
                   <h2 className="mb-2 px-1 text-label-sm uppercase tracking-wider text-text-caption">{group.label}</h2>
-                  <ul aria-label={group.label} className="bg-surface-card rounded-xl shadow-sm overflow-hidden divide-y divide-border-subtle">
+                  <MovingList aria-label={group.label} className="bg-surface-card rounded-xl shadow-sm overflow-hidden divide-y divide-border-subtle">
                     {group.items.map((n) => (
                       <li key={n.id}>
                         {/* Opening a notification marks it read (the browser then follows the link). */}
@@ -119,7 +120,7 @@ export function MentorNotificationsScreen({ now, initialFilter }: { now: number;
                         </Link>
                       </li>
                     ))}
-                  </ul>
+                  </MovingList>
                 </section>
               ),
           )}

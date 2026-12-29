@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FlyingAvatar } from "@/components/motion/FlyingAvatar";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { useStartupSession } from "@/lib/portal/session-context";
@@ -82,7 +83,7 @@ export function MentorProfileScreen({ data }: { data: MentorProfileData }) {
             <article className="relative bg-surface-card rounded-xl border border-border-subtle shadow-sm p-5 sm:p-6 overflow-hidden">
               <span aria-hidden="true" className="absolute top-0 inset-x-0 h-1.5 bg-linear-to-r from-gradient-start to-gradient-end" />
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 text-center sm:text-left">
-                <span className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-surface-container text-primary-container text-headline-lg flex items-center justify-center shrink-0">{initials(mentor.name)}</span>
+                <FlyingAvatar id={`mentor-${mentor.id}`} className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-surface-container text-primary-container text-headline-lg flex items-center justify-center shrink-0">{initials(mentor.name)}</FlyingAvatar>
                 <div className="min-w-0 flex-1">
                   <h1 className="text-headline-md sm:text-headline-lg text-text-heading">{mentor.name}</h1>
                   <p className="text-body-md text-text-caption mt-0.5">

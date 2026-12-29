@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CraneArrival } from "@/components/motion/CraneArrival";
+import { CountUp } from "@/components/motion/CountUp";
+import { SmallScene } from "@/components/motion/SiteScene";
 import { Icon } from "@/components/ui/Icon";
 import { formatDayShort, formatDayOfMonth, formatMonthShort, formatTime } from "@/lib/datetime";
 import { startupRoutes } from "@/lib/portal/routes";
@@ -33,8 +36,10 @@ export function OnboardedDashboard({ data, onboarding }: { data: OnboardedData; 
 
   return (
     <>
+      <CraneArrival />
       {/* 1. Greeting */}
-      <section className="min-w-0">
+      <section className="relative isolate min-w-0">
+        <SmallScene place="strip" drop={24} />
         <h1 className="text-headline-md sm:text-headline-lg text-text-heading">Hi {user.firstName}, welcome back</h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-title text-text-heading">{user.startupName}</span>
@@ -137,7 +142,9 @@ function StatCard({
           <Icon name={icon} />
         </span>
       </div>
-      <p className="text-headline-md sm:text-headline-lg text-text-heading mt-1">{value}</p>
+      <p className="text-headline-md sm:text-headline-lg text-text-heading mt-1">
+        <CountUp value={value} />
+      </p>
       <p className="text-body-sm text-text-caption mt-1">{note}</p>
     </Link>
   );

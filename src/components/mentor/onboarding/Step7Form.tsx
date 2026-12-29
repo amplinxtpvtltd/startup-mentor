@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { finishButton } from "@/components/motion/buttonTick";
+import { announceMoment } from "@/components/motion/moments";
 import { Icon } from "@/components/ui/Icon";
 import { currentTime } from "@/lib/datetime";
 import { BIO_MAX, BIO_MIN, getSignedCopyUrl, newestDraft, onboardingStepHref, submitOnboarding, uploadSignedCopy, type MentorStep7Draft, type OnboardingAccount, type OnboardingAnswers } from "@/lib/mentor/onboarding";
@@ -159,7 +161,11 @@ function Step7Editor({ account, answers: fromServer }: { account: OnboardingAcco
     setSubmitProblem(null);
     try {
       const problem = await submitOnboarding();
-      if (!problem) return router.push(mentorRoutes.approvalStatus);
+      if (!problem) {
+        await finishButton();
+        announceMoment("submitted"); // the status page opens with the "Onboarding submitted" scene
+        return router.push(mentorRoutes.approvalStatus);
+      }
       setSubmitProblem(problem);
       setSubmitting(false);
     } catch {

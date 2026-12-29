@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
+import { useGlide } from "@/components/motion/useGlide";
 
 /**
  * Underlined tabs ("Upcoming / Past", "Active / Ended") with optional counts.
@@ -27,6 +28,8 @@ export function Tabs<T extends string>({
   panelId?: string;
 }): ReactNode {
   const baseId = useId();
+  const bar = useRef<HTMLDivElement>(null);
+  useGlide(bar, `tabs:${baseId}`, value); // the line slides to the new tab
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
     const forward = event.key === "ArrowRight";
@@ -40,7 +43,7 @@ export function Tabs<T extends string>({
   }
 
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-border-subtle overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+    <div ref={bar} role="tablist" aria-label={label} className="flex gap-1 border-b border-border-subtle overflow-x-auto" style={{ scrollbarWidth: "none" }}>
       {items.map((item, index) => {
         const selected = item.value === value;
         return (
@@ -56,7 +59,7 @@ export function Tabs<T extends string>({
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={`px-4 h-11 -mb-px border-b-2 text-label-md whitespace-nowrap transition-colors ${
               selected
-                ? "border-primary-container text-primary-container"
+                ? "glide-on glide-line [--glide-bg:var(--color-primary-container)] border-transparent text-primary-container"
                 : "border-transparent text-text-caption hover:text-on-surface"
             }`}
           >

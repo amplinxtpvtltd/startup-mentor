@@ -1,0 +1,541 @@
+/*
+ * All movement in the Startup + Mentor portal. Loaded once in app/layout.tsx, after globals.css.
+ *
+ * Rules:
+ *  - Movement is short (0.12 to 0.5 s) and never blocks a click. Content is always readable without it.
+ *  - Everything that moves is inside the "no-preference" block, so "Reduce motion" and printing get a still page.
+ *  - Entrance animations use the "backwards" fill only. After they end the element has no transform left, so menus and
+ *    fixed bars inside it keep working.
+ *  - Screens need no extra code: the rules match the shared card, button, dialog, tab and stepper classes.
+ */
+
+/* ---------- Tick on a main button after the server accepted the work (buttonTick.ts) ---------- */
+button:has(> .m-tick) {
+  position: relative;
+  opacity: 1 !important; /* a button that is switched off after saving still shows a clear tick */
+}
+.m-tick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  background: var(--color-status-success);
+  pointer-events: none;
+}
+.m-tick svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+/* ---------- The crane of the login (crane.ts) ---------- */
+.m-rig {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+.m-rig svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.m-jib {
+  position: absolute;
+  right: -20px;
+  height: 20px;
+  border: solid #0d468d;
+  border-width: 2px 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16'%3E%3Cpath d='M0 16L14 0l14 16' fill='none' stroke='%231f7bb6' stroke-width='1.6'/%3E%3C/svg%3E") 0 0 / 28px 16px repeat-x;
+}
+.m-rig-note {
+  position: absolute;
+  inset: 40% 0 auto;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-primary-container);
+}
+
+/* ---------- The big moments (NightScene) ---------- */
+.m-night {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #06142b;
+  cursor: pointer;
+}
+.m-night canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.m-night-words {
+  position: absolute;
+  inset: 11vh 20px auto;
+  text-align: center;
+  color: #fff;
+}
+.m-night-title {
+  font-size: clamp(34px, 6vw, 68px);
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.m-night-sub {
+  margin-top: 12px;
+  font-size: clamp(15px, 1.6vw, 20px);
+  color: #bcd5f5;
+}
+.m-night-skip {
+  position: absolute;
+  right: 20px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  font-size: 13px;
+  color: #bcd5f5;
+}
+.m-lock-half {
+  position: fixed;
+  z-index: 55;
+  font-size: 16px;
+  color: var(--color-gradient-end);
+  pointer-events: none;
+}
+
+/* ---------- Slide to submit (SlideToSubmit). --x goes from 0 to 1. ---------- */
+.m-slide {
+  container-type: inline-size;
+  position: relative;
+  flex-shrink: 0;
+  width: 142px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-surface-container-low);
+  touch-action: pan-y;
+  user-select: none;
+}
+@media (min-width: 640px) {
+  .m-slide { width: 236px; }
+}
+.m-slide-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--x) * (100cqw - 48px) + 24px);
+  background: linear-gradient(90deg, var(--color-gradient-start), var(--color-gradient-end));
+}
+.m-slide-text {
+  position: absolute;
+  inset: 0 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-primary-container);
+  pointer-events: none;
+}
+.m-slide button {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--color-primary-container);
+  translate: calc(var(--x) * (100cqw - 48px)) 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* ---------- Entry pass on the "Application submitted" page: it comes out of a slot like a ticket ---------- */
+.m-pass-slot {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--color-on-surface);
+  box-shadow: inset 0 3px 4px rgb(0 0 0 / 0.6);
+}
+.m-pass-out {
+  margin-top: -6px;
+  padding: 0 10px 14px;
+  overflow: hidden;
+}
+.m-pass {
+  border: 1px solid var(--color-border-subtle);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: #fff;
+  box-shadow: 0 8px 18px rgb(0 48 104 / 0.13);
+  text-align: left;
+}
+.m-pass-cut {
+  margin: 0 14px;
+  border-top: 2px dashed var(--color-outline-variant);
+}
+.m-pass-stamp { transform: rotate(-9deg); }
+
+/* ---------- Selected marker that glides (useGlide): tabs, switches and menus ---------- */
+/* The coloured background sits in ::before, so it can slide while the text stays still. Set the colour with --glide-bg. */
+.glide-on {
+  position: relative;
+  z-index: 0;
+}
+.glide-on::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glide-bg);
+  box-shadow: var(--glide-shadow, none);
+  transform-origin: 0 0;
+}
+/* Tabs: only a line under the selected tab. */
+.glide-line::before {
+  inset: auto 0 -2px;
+  height: 2px;
+  border-radius: 0;
+}
+
+/* ---------- The building-site drawing (SiteScene) ---------- */
+.site-scene {
+  pointer-events: none;
+  overflow: hidden;
+}
+.site-scene svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Behind login, signup and system pages: along the bottom of the window. */
+.site-auth {
+  position: fixed;
+  inset: auto 0 0;
+  height: max(62vh, 35vw); /* 35vw = the full drawing (1600 x 560): the cranes are never cut off on wide screens */
+  z-index: -1;
+}
+/* Behind the two wizards: beside the step card, standing on the bottom bar. Only where there is free space. */
+.site-wizard {
+  position: fixed;
+  inset: auto 0 72px;
+  height: 35vw; /* the shape of the drawing (1600 x 560), so the crane is never cut off */
+  z-index: -1;
+  display: none;
+}
+@media (min-width: 1280px) {
+  .site-wizard {
+    display: block;
+  }
+}
+/* Next to the dashboard greeting, standing on the card below. --drop is the gap between the greeting and that card. */
+.site-strip {
+  position: absolute;
+  left: 36%;
+  right: 230px;
+  bottom: calc(var(--drop, 24px) * -1);
+  height: 118px;
+  z-index: -1;
+  display: none;
+}
+@media (min-width: 1024px) {
+  .site-strip {
+    display: block;
+  }
+}
+/* At the end of every portal page. */
+.site-foot {
+  height: 112px;
+  margin-top: auto;
+  flex-shrink: 0;
+}
+.site-strip,
+.site-foot {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  opacity: 0.85;
+}
+/* A dashboard already has the drawing at the top on wide screens. */
+@media (min-width: 1024px) {
+  main:has(.site-strip) .site-foot {
+    display: none;
+  }
+}
+/* Phones: the login form has no card behind it, so the drawing is smaller, lighter and above the footer links. */
+@media (max-width: 639px) {
+  .site-auth {
+    height: 200px;
+    bottom: 22px;
+    opacity: 0.6;
+  }
+  .site-foot {
+    height: 96px;
+  }
+}
+/* Phones without free space under the form: no drawing. */
+@media (max-width: 639px) and (max-height: 759px) {
+  .site-auth,
+  .site-pause {
+    display: none;
+  }
+}
+@media print {
+  .site-scene,
+  .site-pause {
+    display: none;
+  }
+}
+
+.site-line {
+  fill: none;
+  stroke: #0d468d;
+  stroke-opacity: 0.34;
+  stroke-width: 1.5;
+}
+.site-soft {
+  stroke-opacity: 0.15;
+}
+/* The small drawings are scaled down, so their lines must be thicker to stay visible. */
+.site-strip .site-line,
+.site-foot .site-line {
+  stroke-width: 3.2;
+}
+.site-window {
+  fill: #cfdcf3;
+}
+.site-lit .site-window {
+  fill: #ffd999;
+}
+.site-back {
+  fill: #e3ebfa;
+}
+/* Wizard: the floor of the step that is open now. */
+.site-now {
+  stroke: #1f7bb6;
+  stroke-opacity: 0.9;
+  stroke-width: 2.5;
+  fill: rgba(61, 194, 171, 0.1);
+}
+/* Pause button of the login scene (it never stops by itself, so people must be able to stop it). */
+.site-pause {
+  position: fixed;
+  right: 8px;
+  bottom: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-caption);
+}
+.site-pause:hover {
+  background: var(--color-surface-container);
+  color: var(--color-primary-container);
+}
+@media (max-width: 639px) {
+  .site-pause {
+    bottom: 48px;
+  }
+}
+
+/* Phones: the small building at the end of the wizard's progress line, one floor per finished step. */
+.mini-tower {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --m-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ---------- Page content: cards rise in one after another ---------- */
+  main h1 {
+    animation: m-rise 0.45s var(--m-ease) backwards;
+  }
+  main .bg-surface-card.rounded-xl:not(.fixed, .filter-sheet, [role="menu"]) {
+    animation: m-rise 0.5s var(--m-ease) calc(var(--m-i, 0) * 55ms + 40ms) backwards;
+  }
+  /* The place among its neighbours is the delay. Later ones share the last delay, so long lists do not keep people waiting. */
+  main .bg-surface-card:nth-child(2) { --m-i: 1; }
+  main .bg-surface-card:nth-child(3) { --m-i: 2; }
+  main .bg-surface-card:nth-child(4) { --m-i: 3; }
+  main .bg-surface-card:nth-child(5) { --m-i: 4; }
+  main .bg-surface-card:nth-child(n + 6) { --m-i: 5; }
+
+  /* While scrolling, a card below the fold moves up into place. Browsers without scroll timelines skip this. */
+  @supports (animation-timeline: view()) {
+    main .bg-surface-card.rounded-xl:not(.fixed, .filter-sheet, [role="menu"]) {
+      animation:
+        m-rise 0.5s var(--m-ease) calc(var(--m-i, 0) * 55ms + 40ms) backwards,
+        m-reveal linear backwards;
+      animation-timeline: auto, view();
+      animation-range: normal, entry 0% entry 60%;
+    }
+  }
+  /* Cards inside cards, loading placeholders and pop-up content do not move a second time. */
+  main .bg-surface-card .bg-surface-card.rounded-xl,
+  main [aria-busy="true"] .bg-surface-card.rounded-xl,
+  main dialog .bg-surface-card.rounded-xl {
+    animation: none;
+  }
+
+  /* Cards you can open lift a little under the mouse. */
+  main :is(a, article, li).bg-surface-card.rounded-xl {
+    transition:
+      translate 0.2s var(--m-ease),
+      box-shadow 0.2s ease;
+  }
+  @media (hover: hover) {
+    main a.bg-surface-card.rounded-xl:hover,
+    main :is(article, li).bg-surface-card.rounded-xl.hover\:shadow-md:hover {
+      translate: 0 -4px;
+    }
+  }
+
+  /* ---------- Login and signup card ---------- */
+  .m-brand { animation: m-down 0.5s var(--m-ease) backwards; }
+  .m-card { animation: m-rise 0.55s var(--m-ease) 0.08s backwards; }
+
+  /* ---------- Wizards: the next step slides in from the right, the previous one from the left ---------- */
+  html[data-step-move="forward"] main > section.bg-surface-card { animation: m-from-right 0.4s var(--m-ease) backwards; }
+  html[data-step-move="back"] main > section.bg-surface-card { animation: m-from-left 0.4s var(--m-ease) backwards; }
+  /* Progress line on phones, and every progress bar: fills from the left. */
+  [role="progressbar"] > div,
+  nav .h-1 > .bg-linear-to-r {
+    transform-origin: 0 50%;
+    animation: m-grow-x 0.8s var(--m-ease) 0.1s backwards;
+  }
+
+  /* ---------- Status trackers: the finished line draws itself, the current step pulses three times ---------- */
+  main ol > li > span.bg-status-success.w-0\.5 {
+    transform-origin: 0 0;
+    animation: m-grow-y 0.45s ease-out var(--m-t, 0.25s) backwards;
+  }
+  @media (min-width: 640px) {
+    main ol > li > span.bg-status-success.sm\:h-0\.5 { animation-name: m-grow-x; }
+  }
+  main ol > li:nth-child(2) { --m-t: 0.5s; }
+  main ol > li:nth-child(3) { --m-t: 0.75s; }
+  main ol > li:nth-child(4) { --m-t: 1s; }
+  main ol > li:nth-child(n + 5) { --m-t: 1.25s; }
+  li .ring-4.rounded-full { animation: m-pulse 1.5s ease-out 0.6s 3; }
+
+  /* ---------- Buttons and small feedback ---------- */
+  :is(button, a.rounded-lg, a.rounded-xl):not(:disabled):active { scale: 0.97; }
+  [data-icon="arrow_forward"],
+  [data-icon="arrow_back"],
+  [data-icon="chevron_right"],
+  [data-icon="north_east"] {
+    transition: translate 0.2s var(--m-ease);
+  }
+  @media (hover: hover) {
+    :is(a, button):not(:disabled):hover > :is([data-icon="arrow_forward"], [data-icon="chevron_right"]) { translate: 4px 0; }
+    :is(a, button):not(:disabled):hover > [data-icon="arrow_back"] { translate: -4px 0; }
+    a:hover > [data-icon="north_east"] { translate: 2px -2px; }
+    button:hover > [data-icon="notifications"] { animation: m-bell 0.6s ease; }
+  }
+  /* Outline buttons fill softly from left to right. */
+  @media (hover: hover) {
+    :is(button, a):is(.rounded-lg, .sm\:rounded-lg):is(.border, .ring-1):not(.bg-primary-container, .text-white, .text-on-primary, .text-status-error, [class*="error"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], :disabled) {
+      background-image: linear-gradient(var(--color-surface-container-low), var(--color-surface-container-low));
+      background-repeat: no-repeat;
+      background-size: 0 100%;
+      transition: background-size 0.35s var(--m-ease), background-color 0.2s, border-color 0.2s, color 0.2s, scale 0.15s;
+    }
+    :is(button, a):is(.rounded-lg, .sm\:rounded-lg):is(.border, .ring-1):not(.bg-primary-container, .text-white, .text-on-primary, .text-status-error, [class*="error"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], :disabled):hover { background-size: 100% 100%; }
+  }
+  .m-slide-glide :is(button, .m-slide-fill) { transition: translate 0.3s var(--m-ease), width 0.3s var(--m-ease); }
+  .m-slide button:not(:disabled) > [data-icon] { animation: m-nudge 1.8s ease-in-out 3; }
+
+  /* Entry pass: printed line by line, then stamped. The class comes when the night scene is over. */
+  .m-pass-print .m-pass { animation: m-print 1.6s steps(16) 0.3s backwards; }
+  .m-pass-print .m-pass-stamp { animation: m-stamp 0.3s var(--m-ease) 2.1s backwards; }
+
+  /* Light that runs over a menu row when its lock opens. */
+  .m-unlock {
+    background: linear-gradient(100deg, transparent 35%, rgb(61 194 171 / 0.4) 50%, transparent 65%) 130% 0 / 260% 100% no-repeat;
+    animation: m-shine 1s ease-out 0.4s backwards;
+  }
+
+  /* Phones: the icon of the footer tab you opened hops once. */
+  nav a[aria-current="page"].flex-col > [data-icon] { animation: m-hop 0.4s var(--m-ease); }
+
+  /* A field with a mistake shakes once. The code boxes have their own shake in globals.css. */
+  :is(input, select, textarea)[aria-invalid="true"]:not(.otp-box) { animation: m-shake 0.32s; }
+  [role="alert"] { animation: m-down 0.25s var(--m-ease) backwards; }
+  [role="status"] > .shadow-lg { animation: m-toast 0.35s var(--m-ease) backwards; }
+
+  /* ---------- Menus and pop-ups ---------- */
+  [role="menu"] {
+    transform-origin: 100% 0;
+    animation: m-pop 0.16s var(--m-ease) backwards;
+  }
+  dialog[open]::backdrop { animation: m-fade 0.2s ease backwards; }
+  /* A bottom sheet on phones, a centred card on larger screens (same as its layout). */
+  dialog[open]:not(.panel-right) .bg-surface-card.rounded-t-2xl { animation: m-sheet 0.32s var(--m-ease) backwards; }
+  @media (min-width: 640px) {
+    dialog[open]:not(.panel-right) .bg-surface-card.rounded-t-2xl { animation: m-pop 0.22s var(--m-ease) backwards; }
+  }
+  /* Side menu on phones: the rows follow the drawer in. */
+  @media (max-width: 1023px) {
+    #portal-menu.translate-x-0 nav :is(ul > li, nav > a, nav > span) { animation: m-from-left 0.3s var(--m-ease) calc(var(--m-row, 0) * 35ms + 60ms) backwards; }
+    #portal-menu nav > :nth-child(2), #portal-menu nav li:nth-child(2) { --m-row: 1; }
+    #portal-menu nav > :nth-child(3), #portal-menu nav li:nth-child(3) { --m-row: 2; }
+    #portal-menu nav > :nth-child(4), #portal-menu nav li:nth-child(4) { --m-row: 3; }
+    #portal-menu nav > :nth-child(5), #portal-menu nav li:nth-child(5) { --m-row: 4; }
+    #portal-menu nav > :nth-child(n + 6), #portal-menu nav li:nth-child(n + 6) { --m-row: 5; }
+  }
+
+  /* ---------- Building-site drawing ---------- */
+  /* Lines draw themselves once. Every line has pathLength=1, so one rule fits any length. --d is the start delay. */
+  .site-line { stroke-dasharray: 1; animation: site-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) var(--d, 0s) backwards; }
+  .site-window { transition: fill 0.8s ease var(--w, 0s); }
+  .site-now { stroke-dasharray: none; animation: m-blink 1.6s ease-in-out 1.2s 4; }
+  .site-blink { animation: site-blink 9s ease-in-out var(--w, 0s) infinite; }
+  .site-cloud { animation: site-drift 70s linear var(--w, 0s) infinite; }
+  .site-paused * { animation-play-state: paused !important; }
+  .mini-tower rect:last-of-type { animation: m-drop 0.5s var(--m-ease) 0.35s backwards; }
+}
+
+@keyframes m-rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes m-reveal { from { translate: 0 28px; scale: 0.97; } }
+@keyframes m-down { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-pop { from { opacity: 0; transform: scale(0.95) translateY(-6px); } }
+@keyframes m-sheet { from { transform: translateY(100%); } }
+@keyframes m-toast { from { opacity: 0; transform: translateY(24px) scale(0.95); } }
+@keyframes m-from-right { from { opacity: 0; transform: translateX(16px); } }
+@keyframes m-from-left { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes m-grow-x { from { transform: scaleX(0); } }
+@keyframes m-grow-y { from { transform: scaleY(0); } }
+@keyframes m-pulse { from { box-shadow: 0 0 0 0 rgba(13, 70, 141, 0.4); } to { box-shadow: 0 0 0 12px rgba(13, 70, 141, 0); } }
+@keyframes m-blink { 50% { opacity: 0.35; } }
+@keyframes m-hop { 40% { translate: 0 -5px; } }
+@keyframes m-drop { from { opacity: 0; translate: 0 -12px; } }
+@keyframes m-bell { 20%, 60% { rotate: 12deg; } 40%, 80% { rotate: -12deg; } }
+@keyframes m-shake { 25%, 75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+@keyframes m-nudge { 50% { translate: 5px 0; } }
+@keyframes m-print { from { transform: translateY(-101%); } }
+@keyframes m-stamp { from { opacity: 0; transform: rotate(-9deg) scale(1.8); } }
+@keyframes m-shine { to { background-position: -60% 0; } }
+@keyframes site-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes site-blink { 0%, 40%, 100% { fill: #e3ebfa; } 55%, 85% { fill: #ffe3b3; } }
+@keyframes site-drift { from { transform: translateX(-260px); } to { transform: translateX(1860px); } }

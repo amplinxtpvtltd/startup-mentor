@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { MovingList } from "@/components/motion/MovingList";
+import { FlyingAvatar } from "@/components/motion/FlyingAvatar";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { MentorEmpty } from "@/components/mentor/MentorEmpty";
@@ -336,7 +338,7 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
               </p>
 
               {shown.length > 0 && (
-                <ul className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4" aria-label="Startups">
+                <MovingList className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4" aria-label="Startups">
                   {shown.map((s) => {
                     const tag = tagOf(s, assigned, offers);
                     const assignment = running.find((a) => a.startupId === s.id);
@@ -346,9 +348,9 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
                       <li key={s.id} className="bg-surface-card rounded-xl shadow-sm hover:shadow-md transition-shadow p-4 lg:p-5 flex flex-col">
                         <div className="flex-1">
                           <div className="flex items-start gap-3">
-                            <span aria-hidden="true" className="w-11 h-11 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center text-label-md shrink-0">
+                            <FlyingAvatar id={`startup-${s.id}`} hidden className="w-11 h-11 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center text-label-md shrink-0">
                               {s.initials}
-                            </span>
+                            </FlyingAvatar>
                             <div className="min-w-0">
                               <h2 className="text-headline-sm text-text-heading break-words">{s.name}</h2>
                               <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-surface-container-high text-primary-container text-label-sm whitespace-nowrap">{s.stage}</span>
@@ -371,7 +373,7 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
                       </li>
                     );
                   })}
-                </ul>
+                </MovingList>
               )}
 
               {/* No results: names the search if there is one; the button clears what is set */}
@@ -422,7 +424,7 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
             </p>
           )}
           {mine.length > 0 && (
-            <ul className="flex flex-col gap-4" aria-label="Your offers to mentor">
+            <MovingList className="flex flex-col gap-4" aria-label="Your offers to mentor">
               {mine.map(({ o, s }) => (
                 <OfferCard
                   key={s.id}
@@ -433,7 +435,7 @@ export function FindStartupsScreen({ data, params }: { data: MentorData; params:
                   onSimilar={() => update({ tab: "find", query: "", picked: { ...emptyPicked(), category: [s.category] } })}
                 />
               ))}
-            </ul>
+            </MovingList>
           )}
           {mine.length === 0 && (
             <MentorEmpty art="startups" icon="volunteer_activism" title="No offers yet" text="When you offer to mentor a startup, you can follow AmpliNxt's review here.">
@@ -470,9 +472,9 @@ function OfferCard({ offer, startup: s, now, onWithdraw, onSimilar }: { offer: I
   return (
     <li className="bg-surface-card rounded-xl shadow-sm p-4 md:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6">
       <div className="flex items-start gap-4 flex-1 min-w-0">
-        <span aria-hidden="true" className={`w-12 h-12 rounded-xl ${sent ? "bg-primary-fixed text-on-primary-fixed" : "bg-secondary-container text-on-secondary-fixed-variant"} flex items-center justify-center text-label-md shrink-0`}>
+        <FlyingAvatar id={`startup-${s.id}`} hidden className={`w-12 h-12 rounded-xl ${sent ? "bg-primary-fixed text-on-primary-fixed" : "bg-secondary-container text-on-secondary-fixed-variant"} flex items-center justify-center text-label-md shrink-0`}>
           {s.initials}
-        </span>
+        </FlyingAvatar>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
             <h2 className="text-headline-sm text-text-heading">{s.name}</h2>

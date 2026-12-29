@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, type KeyboardEvent } from "react";
+import { useGlide } from "@/components/motion/useGlide";
 
 /**
  * A two-or-more option switch, drawn as a row of chips (the selected one is raised and white).
@@ -30,6 +31,8 @@ export function Segmented<T extends string>({
 }) {
   const legendId = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const group = useRef<HTMLDivElement>(null);
+  useGlide(group, `switch:${legend}`, value); // the white chip slides to the new choice
 
   /** Left / Right (and Up / Down) arrows pick the previous / next option and move focus to it. */
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -50,6 +53,7 @@ export function Segmented<T extends string>({
         {legend}
       </span>
       <div
+        ref={group}
         role="radiogroup"
         aria-labelledby={legendId}
         className="grid gap-1 p-1 rounded-xl sm:rounded-lg bg-surface-container"
@@ -72,7 +76,7 @@ export function Segmented<T extends string>({
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={`h-10 sm:h-9 rounded-lg sm:rounded-md text-label-md transition-all disabled:cursor-wait ${
                 selected
-                  ? "bg-white text-primary-container shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                  ? "glide-on [--glide-bg:#fff] [--glide-shadow:0_1px_2px_rgba(0,0,0,0.08)] text-primary-container"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >

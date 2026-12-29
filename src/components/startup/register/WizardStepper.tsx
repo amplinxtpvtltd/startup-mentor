@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MiniTower } from "@/components/motion/SiteScene";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { WIZARD_STEPS } from "@/lib/startup/registration";
@@ -17,7 +18,8 @@ export function WizardStepper({ current, errorSteps = [] }: { current: number; e
   return (
     <nav aria-label="Registration progress">
       {/* Phones */}
-      <div className="sm:hidden">
+      <div className="sm:hidden relative">
+        <MiniTower step={current} total={count} />
         <p className="text-label-sm uppercase tracking-wider text-text-caption mb-2">
           Step <span className="text-primary-container">{current}</span> of {count} · <span className="text-text-heading">{WIZARD_STEPS[current - 1]}</span>
         </p>

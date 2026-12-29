@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { finishButton } from "@/components/motion/buttonTick";
 import { Alert } from "@/components/ui/Alert";
 import { PrimaryButton } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
@@ -159,6 +160,7 @@ export function SignupForm({
         setBusy(false);
         return;
       }
+      await finishButton();
       router.push(verifyEmailPath(role));
     } catch {
       setErrors({ email: "Something went wrong. Please try again." });

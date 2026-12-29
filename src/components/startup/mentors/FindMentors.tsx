@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MovingList } from "@/components/motion/MovingList";
 import { Icon } from "@/components/ui/Icon";
 import { MODEL_BADGES } from "@/lib/startup/mentorTypes";
 import type { Mentor, MentorRequest } from "@/lib/startup/mentorTypes";
@@ -260,11 +261,11 @@ export function FindMentors({
               <Icon name="expand_more" size={18} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-caption pointer-events-none" />
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+          <MovingList as="div" className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
             {shown.map((mentor) => (
               <MentorCard key={mentor.id} mentor={mentor} connection={connections[mentor.id]} />
             ))}
-          </div>
+          </MovingList>
           {shown.length === 0 && (
             <div className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low/60 p-8 text-center">
               <p className="text-title text-text-heading">No mentors match these filters</p>

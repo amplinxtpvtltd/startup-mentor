@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { CraneArrival } from "@/components/motion/CraneArrival";
+import { CountUp } from "@/components/motion/CountUp";
+import { SmallScene } from "@/components/motion/SiteScene";
 import { Icon } from "@/components/ui/Icon";
 import { AddToCalendar } from "@/components/mentor/AddToCalendar";
 import { DAY, MINUTE } from "@/lib/datetime";
@@ -63,8 +66,10 @@ export function MentorDashboardScreen({ data }: { data: MentorData }) {
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 pt-6 lg:pt-8 pb-24 md:pb-12">
+      <CraneArrival />
       {/* Greeting: "Hi {name}", the role underneath, today's date (IST) on desktop */}
-      <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="relative isolate mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <SmallScene place="strip" drop={20} />
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-headline-md text-text-heading">{`Hi ${user.firstName}`}</h1>
@@ -90,7 +95,9 @@ export function MentorDashboardScreen({ data }: { data: MentorData }) {
               <span className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-surface-container-low flex items-center justify-center ${card.tone}`}>
                 <Icon name={card.icon} size={20} />
               </span>
-              <span className="text-number text-text-heading">{card.count}</span>
+              <span className="text-number text-text-heading">
+                <CountUp value={card.count} />
+              </span>
             </div>
             <div>
               <p className="text-label-md text-text-heading">{card.label}</p>

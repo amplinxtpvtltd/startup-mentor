@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
+import { finishButton } from "@/components/motion/buttonTick";
+import { liftLoginCard, removeCrane } from "@/components/motion/crane";
 import { Alert } from "@/components/ui/Alert";
 import { PrimaryButton } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -101,6 +103,7 @@ export function OtpScreen({
   const [locked, setLocked] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
   const [busy, setBusy] = useState(false);
+  useLayoutEffect(() => removeCrane, []); // the crane leaves together with this page
 
   /** Where to go after the code is accepted. */
   const nextPath =
@@ -129,6 +132,9 @@ export function OtpScreen({
     try {
       const result = await verifyOtp({ kind, code });
       if (result.status === "ok") {
+        router.prefetch(result.next || nextPath, { kind: "full" }); // loads while the animation plays, so nobody waits for it
+        // The login code opens the dashboard: the crane lifts the card. The other codes only show the tick.
+        await (kind === "login" ? liftLoginCard() : finishButton());
         router.push(result.next || nextPath);
         return; // keep the button busy while the next page loads
       }

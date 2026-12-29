@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
+import { finishButton } from "@/components/motion/buttonTick";
+import { liftLoginCard, removeCrane } from "@/components/motion/crane";
 import { Alert } from "@/components/ui/Alert";
 import { PrimaryButton } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -81,6 +83,7 @@ export function LoginForm({
   const [showErrors, setShowErrors] = useState(false); // field errors appear only after the first submit
   const [notice, setNotice] = useState<Notice>({ kind: "none" });
   const [busy, setBusy] = useState(false);
+  useLayoutEffect(() => removeCrane, []); // the crane leaves together with this page
 
   const emailError = showErrors && !isValidEmail(email) ? "Enter a valid email address." : undefined;
   const passwordError = showErrors && password === "" ? "Enter your password." : undefined;
@@ -96,12 +99,16 @@ export function LoginForm({
       const result = await login({ role, email, password });
       switch (result.status) {
         case "ok":
+          router.prefetch(dashboardPath(role), { kind: "full" }); // loads while the animation plays, so nobody waits for it
+          await liftLoginCard();
           router.push(dashboardPath(role));
           return; // keep the button busy while the next page loads
         case "otp_required":
+          await finishButton();
           router.push(verifyLoginPath(role));
           return;
         case "set_password":
+          await finishButton();
           router.push(result.next); // temporary password was right: choose your own one now
           return;
         case "temp_password_expired":

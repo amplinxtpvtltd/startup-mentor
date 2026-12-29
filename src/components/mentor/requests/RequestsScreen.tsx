@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { MovingList } from "@/components/motion/MovingList";
 import { Icon } from "@/components/ui/Icon";
 import { MentorEmpty } from "@/components/mentor/MentorEmpty";
 import { DAY } from "@/lib/datetime";
@@ -168,11 +169,11 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border-subtle">
+            <MovingList as="tbody" className="divide-y divide-border-subtle">
               {rows.map(({ a, s }) => (
                 <TableRow key={a.id} a={a} s={s} date={dateText(a)} />
               ))}
-            </tbody>
+            </MovingList>
           </table>
         </div>
         <p className="px-5 py-3 border-t border-border-subtle text-body-sm text-text-caption">
@@ -182,11 +183,11 @@ export function RequestsScreen({ data, initialTab }: { data: MentorData; initial
 
       {/* Phones: stacked cards */}
       {!empty && (
-        <ul className="md:hidden space-y-3" aria-label="Assigned startups">
+        <MovingList className="md:hidden space-y-3" aria-label="Assigned startups">
           {rows.map(({ a, s }) => (
             <StartupCard key={a.id} a={a} s={s} when={a.status === "ended" ? dateText(a) : `Assigned ${agoInline(a.assignedAt, now)}`} />
           ))}
-        </ul>
+        </MovingList>
       )}
 
       {/* Empty state: nothing in this tab, or no search match */}

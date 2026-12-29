@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
+import { announceMoment } from "@/components/motion/moments";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import { CATEGORIES, DOMAINS, FUNDING, STAGES, TEAM_SIZES } from "@/lib/startup/options";
@@ -11,6 +12,7 @@ import { REGISTRATION_DOCS, WIZARD_STEPS, type RegistrationDrafts } from "@/lib/
 import { submitRegistration, type SubmitResult } from "@/lib/startup/submit";
 import { findMissing, initialsOf, namedFounders, rupeesLabel } from "@/lib/startup/registrationReview";
 import { displayHost, safeHttpsUrl } from "@/lib/safeUrl";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { WizardFrame } from "./WizardFrame";
 
 const TITLE = "Review & submit";
@@ -68,9 +70,10 @@ function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<Exclude<SubmitResult["status"], "ok"> | null>(null);
   const summary = useRef<HTMLDivElement>(null);
-  // Phones fold the checklist away once everything is complete; desktop always keeps it open.
-  const isNarrow = () => window.matchMedia("(max-width: 1023px)").matches;
-  const [checklistOpen, setChecklistOpen] = useState(() => missingSteps.length > 0 || !isNarrow());
+  // Phones: the checklist starts folded when everything is complete. Desktop always shows it open.
+  // useMediaQuery is safe on the server, which does not know the screen size.
+  const isWide = useMediaQuery("(min-width: 1024px)");
+  const [checklistOpen, setChecklistOpen] = useState(missingSteps.length > 0); // used on phones and tablets only
 
   async function handleSubmit() {
     if (missingSteps.length) {
@@ -86,6 +89,7 @@ function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts }) {
       // The server sends the answers it has saved, not what this page shows.
       const { status } = await submitRegistration();
       if (status === "ok") {
+        announceMoment("submitted"); // the next page opens with the "Application submitted" scene
         router.push(startupRoutes.registerSuccess);
         return; // keep the button busy while the next page loads
       }
@@ -145,12 +149,12 @@ function Step7Review({ serverDrafts }: { serverDrafts: RegistrationDrafts }) {
         <aside className="lg:col-span-4 lg:order-2 lg:sticky lg:top-32">
           <details
             className="group bg-surface-card rounded-xl shadow-sm"
-            open={checklistOpen}
+            open={isWide || checklistOpen}
             onToggle={(event) => {
               const box = event.currentTarget;
               // Desktop: the header is not a toggle, so reopen it if it was closed.
-              if (!isNarrow() && !box.open) box.open = true;
-              else setChecklistOpen(box.open);
+              if (!isWide) setChecklistOpen(box.open);
+              else if (!box.open) box.open = true;
             }}
           >
             <summary className="flex items-center justify-between gap-3 p-4 cursor-pointer lg:cursor-default rounded-xl list-none [&::-webkit-details-marker]:hidden">

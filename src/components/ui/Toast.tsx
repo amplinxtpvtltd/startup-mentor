@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { tickLastButton } from "@/components/motion/buttonTick";
 import { Icon } from "./Icon";
 
 /**
@@ -73,6 +74,7 @@ export function ToastProvider({ children, variant = "default" }: { children: Rea
 
   const showToast = useCallback(
     (message: string, tone: ToastTone = "success", position: ToastPosition = "bottom") => {
+      if (tone === "success") tickLastButton(); // the button that was pressed for this shows a short tick
       clearTimeout(timer.current);
       setToast({ message, tone, position, key: Date.now() });
       timer.current = setTimeout(() => setToast(null), lookFor(position).ms);

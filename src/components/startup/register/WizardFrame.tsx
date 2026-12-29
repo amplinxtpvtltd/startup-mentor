@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { SlideToSubmit } from "@/components/motion/SlideToSubmit";
+import { WizardScene } from "@/components/motion/SiteScene";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { leaveWizard } from "@/lib/auth/api";
@@ -34,7 +36,6 @@ export function WizardFrame({
   failed = false,
   saveNow,
   errorSteps,
-  nextLabel,
   nextBusy = false,
   width = "3xl",
   spaced = false,
@@ -51,7 +52,6 @@ export function WizardFrame({
   failed?: boolean;
   saveNow?: () => Promise<boolean>;
   errorSteps?: number[];
-  nextLabel?: string;
   nextBusy?: boolean;
   /** Width of the step card and the action bar. */
   width?: "3xl" | "4xl" | "5xl";
@@ -62,13 +62,12 @@ export function WizardFrame({
   /** The step draws its own heading row (for example with a counter beside it). */
   hideTitle?: boolean;
   /**
-   * Review screen only: renders a wide page without the white card, and the bottom bar's last button
-   * runs this instead of submitting a form (it checks the whole application first).
+   * Review screen only: renders a wide page without the white card, and the bottom bar shows
+   * "Slide to submit", which runs this instead of submitting a form (it checks the whole application first).
    */
-  onSubmit?: () => void;
+  onSubmit?: () => void | Promise<void>;
   children: ReactNode;
 }) {
-  const last = step === WIZARD_STEP_COUNT;
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   const [exitFailed, setExitFailed] = useState(false);
@@ -100,6 +99,7 @@ export function WizardFrame({
 
   return (
     <div className="contents" onClickCapture={saveThenFollow}>
+      <WizardScene name="register" step={step} total={WIZARD_STEP_COUNT} />
       {/* Top bar: brand + autosave */}
       <header className="sticky top-0 z-40 bg-surface-card/95 backdrop-blur border-b border-border-subtle">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
@@ -160,20 +160,19 @@ export function WizardFrame({
           <button type="button" onClick={handleExit} disabled={leaving || nextBusy} className="h-11 px-3 sm:px-4 rounded-lg text-label-md text-secondary hover:bg-surface-container-low flex items-center ml-auto disabled:opacity-60">
             Save &amp; exit
           </button>
-          <button
-            type={onSubmit ? "button" : "submit"}
-            form={onSubmit ? undefined : form}
-            onClick={onSubmit}
-            disabled={nextBusy}
-            className={`h-11 ${onSubmit ? "px-4 gap-1.5" : "px-5 gap-1"} sm:px-6 rounded-lg text-label-md text-on-primary bg-primary-container hover:bg-primary-hover shadow-sm flex items-center transition active:scale-[0.99] disabled:opacity-60`}
-          >
-            {onSubmit && <Icon name="send" size={18} />}
-            <span>
-              {nextLabel ?? (last ? "Submit" : "Next")}
-              {last && !nextLabel && <span className="hidden sm:inline"> application</span>}
-            </span>
-            {!onSubmit && <Icon name={last ? "send" : "arrow_forward"} size={18} />}
-          </button>
+          {onSubmit ? (
+            <SlideToSubmit busy={nextBusy} onSubmit={onSubmit} />
+          ) : (
+            <button
+              type="submit"
+              form={form}
+              disabled={nextBusy}
+              className="h-11 px-5 gap-1 sm:px-6 rounded-lg text-label-md text-on-primary bg-primary-container hover:bg-primary-hover shadow-sm flex items-center transition active:scale-[0.99] disabled:opacity-60"
+            >
+              <span>Next</span>
+              <Icon name="arrow_forward" size={18} />
+            </button>
+          )}
         </div>
       </footer>
     </div>

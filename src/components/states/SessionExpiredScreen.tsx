@@ -13,7 +13,7 @@ export function SessionExpiredScreen({ from }: { from?: string | null }) {
   const next = safeInternalPath(from);
   const href = next ? `${loginPath("mentor")}${loginPath("mentor").includes("?") ? "&" : "?"}next=${encodeURIComponent(next)}` : loginPath("mentor");
   return (
-    <div data-portal="mentor" className="flex-1 flex flex-col sm:bg-surface-container-low" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <div data-portal="mentor" className="isolate flex-1 flex flex-col sm:bg-surface-container-low" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <StateBrandHeader />
       <main className="flex-1 w-full px-4 sm:px-8 pt-4 pb-10 flex items-start sm:items-center justify-center">
         <section className="relative w-full max-w-md bg-surface-card rounded-xl shadow-sm sm:shadow-lg sm:shadow-primary/5 px-6 py-8 sm:p-10 flex flex-col items-center text-center overflow-hidden">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { logOut } from "@/components/portal/LogoutButton";
+import { MiniTower, WizardScene } from "@/components/motion/SiteScene";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { currentTime } from "@/lib/datetime";
@@ -26,7 +27,8 @@ export function MentorStepper({ current, errorSteps = [] }: { current: number; e
   const count = ONBOARDING_STEPS.length;
   return (
     <nav aria-label="Onboarding progress">
-      <div className="sm:hidden">
+      <div className="sm:hidden relative">
+        <MiniTower step={current} total={count} />
         <p className="flex items-center gap-1.5 text-label-sm uppercase tracking-wider text-text-caption mb-2">
           Step <span className="text-primary-container">{current}</span> of {count} · <span className="text-text-heading">{ONBOARDING_STEPS[current - 1]}</span>
           {errorSteps.includes(current) && <span role="img" aria-label="needs attention" className="w-2 h-2 rounded-full bg-status-error" />}
@@ -199,7 +201,8 @@ export function MentorWizardFrame({
   }
 
   return (
-    <div onClickCapture={saveThenFollow} className="bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
+    <div onClickCapture={saveThenFollow} className="isolate bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
+      <WizardScene name="mentor-onboarding" step={step} total={ONBOARDING_STEPS.length} />
       {/* Top bar. Phones: ✕ (save & exit), page title, "Saved". Larger: brand + Mentor badge, "Save & exit". */}
       <header className="sticky top-0 z-40 bg-surface-card/95 backdrop-blur border-b border-border-subtle">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">

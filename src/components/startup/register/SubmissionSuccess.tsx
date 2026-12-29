@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { clearMoment, momentWaiting } from "@/components/motion/moments";
+import { NightScene } from "@/components/motion/NightScene";
+import { WizardScene } from "@/components/motion/SiteScene";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { formatDate, formatTime } from "@/lib/datetime";
 import { startupRoutes } from "@/lib/portal/routes";
-import type { SubmissionReceipt } from "@/lib/startup/registration";
+import { WIZARD_STEP_COUNT, type SubmissionReceipt } from "@/lib/startup/registration";
 import { useMounted } from "@/lib/useMounted";
 
 /** Wrapper that waits for the browser, so the submit time shows in the person's own time zone without a server/browser mismatch. */
@@ -24,6 +27,11 @@ export function SubmissionSuccess({ receipt }: { receipt: SubmissionReceipt }) {
 function SuccessScreen({ receipt }: { receipt: SubmissionReceipt }) {
   // Everything shown comes from the server's receipt.
   const { accountEmail, startupName, refId, submittedAt: submittedMs } = receipt;
+
+  // True only when the founder just submitted: the night scene plays, then the pass is printed. Not after a refresh.
+  const [fresh] = useState(() => momentWaiting("submitted"));
+  const [scene, setScene] = useState(fresh);
+  useEffect(clearMoment, []);
 
   const [copied, setCopied] = useState<"idle" | "ok" | "fail">("idle");
   const title = useRef<HTMLHeadingElement>(null);
@@ -59,7 +67,10 @@ function SuccessScreen({ receipt }: { receipt: SubmissionReceipt }) {
   }
 
   return (
-    <div className="bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
+    <div className="isolate bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
+      {scene && <NightScene kind="submitted" floors={WIZARD_STEP_COUNT} title="Application submitted" sub={`All ${WIZARD_STEP_COUNT} floors are built.`} onDone={() => setScene(false)} />}
+      {/* The wizard tower gets its last floor and the roof */}
+      <WizardScene name="register" step={WIZARD_STEP_COUNT + 1} total={WIZARD_STEP_COUNT} />
       <header className="bg-surface-card border-b border-border-subtle">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-2.5">
           <BrandMark size={32} />
@@ -87,32 +98,43 @@ function SuccessScreen({ receipt }: { receipt: SubmissionReceipt }) {
             <h1 ref={title} tabIndex={-1} className="text-headline-md sm:text-headline-lg text-text-heading focus:outline-hidden">
               Application submitted
             </h1>
-            <p className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-label-sm uppercase tracking-wider text-text-heading">
-              <span>{startupName}</span>
-            </p>
             <p className="text-body-md text-text-caption mt-3 max-w-md">
               A receipt has been sent to your email (<span className="font-semibold text-on-surface break-all">{accountEmail}</span>).
             </p>
 
-            {/* Reference ID */}
-            <div className="mt-5 w-full sm:w-auto flex items-center justify-between gap-3 pl-4 pr-1.5 py-1.5 rounded-xl bg-surface-container-low">
-              <div className="flex items-center gap-2 min-w-0">
-                <Icon name="receipt_long" size={18} className="text-primary-container" />
-                <span className="text-body-sm text-text-caption">Reference ID</span>
-                <span ref={refText} className="text-label-md text-primary tracking-wide select-all">
-                  {refId}
-                </span>
+            {/* Entry pass: startup name, reference ID with Copy, and the submit time */}
+            <div className={`mt-5 w-full max-w-md ${fresh && !scene ? "m-pass-print" : ""}`}>
+              <div className="m-pass-slot" aria-hidden="true" />
+              <div className="m-pass-out">
+                <div className="m-pass">
+                  <div className="flex items-start justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <p className="text-label-sm uppercase tracking-wider text-secondary">Application pass</p>
+                      <p className="text-headline-sm text-text-heading mt-1 truncate">{startupName}</p>
+                    </div>
+                    <span className="m-pass-stamp shrink-0 px-2 py-1 rounded border-2 border-status-success text-status-success text-label-sm uppercase">Submitted</span>
+                  </div>
+                  <div className="m-pass-cut" />
+                  <div className="flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <p className="text-body-sm text-text-caption">Reference ID</p>
+                      <p>
+                        <span ref={refText} className="text-label-md text-primary tracking-wide select-all">
+                          {refId}
+                        </span>
+                      </p>
+                      <p className="mt-1 text-body-sm text-text-caption">{`Submitted ${formatDate(submittedMs)}, ${formatTime(submittedMs)}`}</p>
+                    </div>
+                    <button type="button" onClick={copy} className="h-9 px-3 rounded-lg bg-surface-container-low text-secondary hover:text-primary text-label-md flex items-center gap-1 shrink-0 transition-colors">
+                      <Icon name={copied === "ok" ? "check" : "content_copy"} size={16} />
+                      <span>{copied === "ok" ? "Copied" : "Copy"}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
-              <button type="button" onClick={copy} className="h-9 px-3 rounded-lg bg-surface-card text-secondary hover:text-primary text-label-md flex items-center gap-1 shadow-sm transition-colors">
-                <Icon name={copied === "ok" ? "check" : "content_copy"} size={16} />
-                <span>{copied === "ok" ? "Copied" : "Copy"}</span>
-              </button>
             </div>
             <p className="sr-only" aria-live="polite">
               {copied === "ok" ? "Reference ID copied" : copied === "fail" ? "Select the reference ID to copy it" : ""}
-            </p>
-            <p className="mt-2 text-body-sm text-text-caption">
-              Submitted <span>{`${formatDate(submittedMs)}, ${formatTime(submittedMs)}`}</span>
             </p>
           </div>
 

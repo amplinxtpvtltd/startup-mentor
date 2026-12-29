@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { finishButton } from "@/components/motion/buttonTick";
 import { Alert } from "@/components/ui/Alert";
 import { PrimaryButton } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
@@ -35,6 +36,7 @@ export function SetPasswordForm({ token }: { token: string }) {
     try {
       const result = await setPasswordWithLink(token, password);
       if (result.status === "ok") {
+        await finishButton();
         router.push(`${result.loginHref}${result.loginHref.includes("?") ? "&" : "?"}password=saved`);
         return; // keep the button busy while the login page loads
       }

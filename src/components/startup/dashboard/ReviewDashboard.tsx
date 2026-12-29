@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CraneArrival } from "@/components/motion/CraneArrival";
+import { SmallScene } from "@/components/motion/SiteScene";
 import { Icon } from "@/components/ui/Icon";
 import { useOpenNotifications } from "@/components/portal/portal-ui";
 import { daysUntilIst, formatDayDate, formatDayMonth, formatDayOfMonth, formatMonthShort, formatTime, formatWeekdayShort } from "@/lib/datetime";
@@ -83,8 +85,10 @@ export function ReviewDashboard({ data }: { data: ReviewData }) {
 
   return (
     <>
+      <CraneArrival />
       {/* 1. Greeting */}
-      <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <section className="relative isolate flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <SmallScene place="strip" drop={24} />
         <div className="min-w-0">
           <h1 className="text-headline-md sm:text-headline-lg text-text-heading">Hi {user.firstName}, welcome back</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">

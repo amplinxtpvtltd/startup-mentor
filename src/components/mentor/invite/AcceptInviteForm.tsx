@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { finishButton } from "@/components/motion/buttonTick";
 import { GoogleButton } from "@/components/auth/GoogleButton";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
@@ -72,6 +73,7 @@ export function AcceptInviteForm({
     try {
       const result = await acceptInvitation({ token, password });
       if (result.status === "ok") {
+        await finishButton();
         router.push(verifyEmailPath("mentor")); // next: the emailed code
         return;
       }

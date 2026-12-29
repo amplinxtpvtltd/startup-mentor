@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
+import { FlyingAvatar } from "@/components/motion/FlyingAvatar";
 import { Icon } from "@/components/ui/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { PageTitle } from "@/components/portal/page-title";
@@ -121,9 +122,9 @@ export function StartupProfileScreen({ data, startup: s, fromInterest }: { data:
         <section className="bg-surface-card rounded-xl shadow-sm overflow-hidden mb-5 lg:mb-6">
           <div className="h-1.5 bg-linear-to-r from-gradient-start to-gradient-end" aria-hidden="true" />
           <div className="p-4 md:p-6 lg:p-8 flex items-start gap-4 md:gap-5">
-            <span aria-hidden="true" className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-primary text-on-primary flex items-center justify-center text-headline-sm md:text-headline-md shrink-0">
+            <FlyingAvatar id={`startup-${s.id}`} hidden className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-primary text-on-primary flex items-center justify-center text-headline-sm md:text-headline-md shrink-0">
               {s.initials}
-            </span>
+            </FlyingAvatar>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 md:gap-3">
                 <h1 className="text-headline-sm md:text-headline-md text-text-heading break-words">{s.name}</h1>

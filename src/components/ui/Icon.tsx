@@ -20,6 +20,7 @@ export function Icon({
   return (
     <span
       aria-hidden="true"
+      data-icon={name} // lets motion.css animate one kind of icon (arrows, bell)
       className={`material-symbols-outlined ${filled ? "icon-fill" : ""} ${className}`}
       style={{ fontSize: size }}
     >

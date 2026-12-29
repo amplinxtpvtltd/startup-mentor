@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FlyingAvatar } from "@/components/motion/FlyingAvatar";
 import { Icon } from "@/components/ui/Icon";
 import { startupRoutes } from "@/lib/portal/routes";
 import type { Mentor, MentorRequest } from "@/lib/startup/mentorTypes";
@@ -17,7 +18,7 @@ export function MentorCard({ mentor, connection }: { mentor: Mentor; connection:
     <article className="group relative flex flex-col bg-surface-card rounded-xl border border-border-subtle shadow-sm hover:shadow-md transition-shadow p-5 overflow-hidden">
       <span aria-hidden="true" className="absolute top-0 inset-x-0 h-1 bg-linear-to-r from-gradient-start to-gradient-end opacity-0 group-hover:opacity-100 transition-opacity" />
       <div className="flex items-start gap-3.5">
-        <span className="w-14 h-14 rounded-xl bg-surface-container text-primary-container text-headline-sm flex items-center justify-center shrink-0">{initials(mentor.name)}</span>
+        <FlyingAvatar id={`mentor-${mentor.id}`} className="w-14 h-14 rounded-xl bg-surface-container text-primary-container text-headline-sm flex items-center justify-center shrink-0">{initials(mentor.name)}</FlyingAvatar>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-title text-text-heading">{mentor.name}</h3>

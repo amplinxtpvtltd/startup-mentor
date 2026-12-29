@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthScene } from "@/components/motion/SiteScene";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { loginPath } from "@/lib/auth/routes";
 
@@ -12,6 +13,8 @@ export function StateBrandHeader({ plain = false, centeredOnPhones = true }: { p
     </>
   );
   return (
+    <>
+    <AuthScene />
     <header className={`w-full px-4 sm:px-8 py-5 flex items-center ${centeredOnPhones ? "justify-center" : ""} sm:justify-start`}>
       {plain ? (
         <span className="flex items-center gap-3 select-none">{inner}</span>
@@ -21,5 +24,6 @@ export function StateBrandHeader({ plain = false, centeredOnPhones = true }: { p
         </Link>
       )}
     </header>
+    </>
   );
 }

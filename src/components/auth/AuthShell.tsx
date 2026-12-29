@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AuthScene } from "@/components/motion/SiteScene";
 import { LEGAL_PATHS } from "@/lib/auth/routes";
 import { ROLE_LABEL, type Role } from "@/lib/auth/role";
 
@@ -25,10 +26,11 @@ export function AuthShell({
 }) {
   return (
     <>
+      <AuthScene longPage={width === "lg"} />
       <main className="flex-1 flex justify-center items-start sm:items-center px-6 sm:px-4 pt-6 pb-8 sm:py-10">
         <div className={`w-full ${width === "lg" ? "max-w-[480px]" : "max-w-[440px]"} flex flex-col items-center`}>
           <BrandHeader role={role} />
-          <section className="w-full relative sm:bg-surface-card sm:rounded-xl sm:p-10 sm:shadow-lg sm:shadow-primary/5 sm:overflow-hidden">
+          <section className="m-card w-full relative sm:bg-surface-card sm:rounded-xl sm:p-10 sm:shadow-lg sm:shadow-primary/5 sm:overflow-hidden">
             <div
               aria-hidden="true"
               className="hidden sm:block absolute top-0 inset-x-0 h-1 bg-linear-to-r from-gradient-start to-gradient-end"
@@ -45,7 +47,7 @@ export function AuthShell({
 /** Logo mark, "AECO Collective" and the AmpliNxt line. Shows a role badge when `role` is given. */
 function BrandHeader({ role }: { role?: Role }) {
   return (
-    <header className="flex items-center gap-3 mb-6 sm:mb-8 select-none">
+    <header className="m-brand flex items-center gap-3 mb-6 sm:mb-8 select-none">
       <div className="w-11 h-11 sm:w-10 sm:h-10 rounded-xl sm:rounded-lg bg-linear-to-br from-primary to-primary-container flex items-center justify-center shadow-sm">
         <svg
           className="w-5 h-5 text-on-primary"

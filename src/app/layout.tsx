@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import "@/components/motion/motion.css";
 
 /**
  * Plus Jakarta Sans is downloaded once at build time and served from our own

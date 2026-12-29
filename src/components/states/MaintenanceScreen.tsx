@@ -17,7 +17,7 @@ export function MaintenanceScreen({ backBy }: { backBy: string | null }) {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
-    <div data-portal="mentor" className="flex-1 flex flex-col sm:bg-surface-container-low">
+    <div data-portal="mentor" className="isolate flex-1 flex flex-col sm:bg-surface-container-low">
       <StateBrandHeader plain />
       <main className="flex-1 w-full px-4 sm:px-8 pt-4 pb-10 flex items-start sm:items-center justify-center">
         <section className="relative w-full max-w-md sm:max-w-lg bg-surface-card rounded-xl shadow-sm sm:shadow-lg sm:shadow-primary/5 px-6 py-8 sm:p-10 flex flex-col items-center text-center overflow-hidden">

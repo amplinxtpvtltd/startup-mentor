@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AccessMoment } from "@/components/motion/AccessMoment";
+import { SmallScene } from "@/components/motion/SiteScene";
+import { useGlide } from "@/components/motion/useGlide";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -42,6 +45,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const bellButton = useRef<HTMLButtonElement>(null);
   const avatarButton = useRef<HTMLButtonElement>(null);
   const supportOpener = useRef<HTMLElement | null>(null);
+  const sideMenu = useRef<HTMLElement>(null);
+  useGlide(sideMenu, "side-menu", pathname); // the marker slides to the page that opened
 
   // Checking `session.role` narrows the type, so each menu gets the right kind of access state.
   const items: NavItem[] = session.role === "mentor" ? mentorNav(session.access) : startupNav(session.access);
@@ -110,6 +115,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
   return (
     <ToastProvider variant={isMentor ? "mentor" : "default"}>
       <div data-portal={session.role} className="flex-1 flex flex-col min-w-0">
+        {/* Plays when AmpliNxt opened something since the last visit: "You're selected", locks that break open */}
+        <AccessMoment email={session.user.email} access={session.access} items={items} startupName={session.user.startupName} />
         {/* Skip link: keyboard users jump past the menu straight to the page. */}
         <a
           href="#main"
@@ -231,6 +238,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           {menuOpen && <div aria-hidden="true" onClick={closeMenu} className="lg:hidden fixed inset-0 z-40 bg-on-surface/40" />}
 
           <aside
+            ref={sideMenu}
             id="portal-menu"
             data-print="hide"
             aria-label="Main navigation"
@@ -319,6 +327,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
           <main id="main" className={`flex-1 min-w-0 flex flex-col ${isMentor ? "pb-24 md:pb-12" : ""}`}>
             <PortalUiContext.Provider value={{ openNotifications: () => setPanelOpen(true) }}>{children}</PortalUiContext.Provider>
+            {/* Small building-site drawing at the end of every page. The key builds it again on the next page. */}
+            <SmallScene key={pathname} place="foot" />
           </main>
         </div>
 
@@ -367,7 +377,7 @@ function MentorMenuLink({ item, active }: { item: NavItem; active: boolean }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`px-3 py-2.5 text-label-md flex items-center gap-3 rounded-lg ${active ? "bg-primary-container text-on-primary" : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"}`}
+      className={`px-3 py-2.5 text-label-md flex items-center gap-3 rounded-lg ${active ? "glide-on [--glide-bg:var(--color-primary-container)] text-on-primary" : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"}`}
     >
       <Icon name={item.icon} />
       <span>{item.label}</span>
@@ -392,7 +402,7 @@ function MenuLink({ item, active }: { item: NavItem; active: boolean }) {
     );
   }
   // The current item has a light tint.
-  const activeClass = "bg-surface-container-low text-primary-container";
+  const activeClass = "glide-on [--glide-bg:var(--color-surface-container-low)] text-primary-container";
   return (
     <Link
       href={item.href}

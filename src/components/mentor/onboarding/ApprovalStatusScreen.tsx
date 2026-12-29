@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { clearMoment, momentWaiting } from "@/components/motion/moments";
+import { NightScene } from "@/components/motion/NightScene";
 import { LogoutButton } from "@/components/portal/LogoutButton";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Icon } from "@/components/ui/Icon";
 import { clearSignedCopy, type ApprovalData, type ApprovalState } from "@/lib/mentor/approval";
 import { MENTOR_SUPPORT_EMAIL } from "@/lib/mentor/config";
 import { formatDateGb } from "@/lib/mentor/format";
-import type { MentorStep1Draft, MentorStep2Draft, MentorStep3Draft, MentorStep7Draft, OnboardingAccount } from "@/lib/mentor/onboarding";
+import { ONBOARDING_STEP_COUNT, type MentorStep1Draft, type MentorStep2Draft, type MentorStep3Draft, type MentorStep7Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
 import { DOMAINS, EXPERIENCE, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
 
@@ -40,6 +42,9 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
   const { state, items, answers, submittedAt } = data; // the status and the mentor's answers come from the server
   const look = LOOK[state];
   const router = useRouter();
+  // The mentor just submitted: the night scene plays once over this page.
+  const [scene, setScene] = useState(() => momentWaiting("submitted"));
+  useEffect(clearMoment, []);
   const [clearing, setClearing] = useState<string | null>(null); // the item whose "Fix now" is running
   const [clearFailed, setClearFailed] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -81,6 +86,7 @@ export function ApprovalStatusScreen({ data, account }: { data: ApprovalData; ac
 
   return (
     <div className="bg-surface font-sans text-body-md text-on-surface antialiased min-h-screen flex flex-col">
+      {scene && <NightScene kind="submitted" floors={ONBOARDING_STEP_COUNT} title="Onboarding submitted" sub="AmpliNxt reviews it now." onDone={() => setScene(false)} />}
       {/* Top bar: brand + Mentor badge, status pill, initials, Log out. No search, bell or help here: those unlock after approval. */}
       <header className="sticky top-0 z-40 bg-surface-card/95 backdrop-blur border-b border-border-subtle">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
