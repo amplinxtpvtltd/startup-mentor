@@ -218,13 +218,13 @@ export function AcceptInviteForm({
 
       {/* Footer: same links as the mentor login (larger screens only: on phones the pinned Accept bar sits where the footer would be) */}
       <footer className="w-full py-4 hidden md:flex flex-wrap justify-center items-center gap-6 text-on-surface-variant text-label-sm">
-        <Link href={LEGAL_PATHS.terms} className="hover:text-on-surface transition-colors">
+        <Link href={LEGAL_PATHS.terms} prefetch={false} className="hover:text-on-surface transition-colors">
           Terms of Use
         </Link>
         <span className="text-outline-variant" aria-hidden="true">
           •
         </span>
-        <Link href={LEGAL_PATHS.privacy} className="hover:text-on-surface transition-colors">
+        <Link href={LEGAL_PATHS.privacy} prefetch={false} className="hover:text-on-surface transition-colors">
           Privacy Policy
         </Link>
       </footer>

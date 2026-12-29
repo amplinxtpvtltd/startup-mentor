@@ -96,7 +96,7 @@ function LegalFooter() {
               •
             </span>
           )}
-          <Link href={link.href} className="hover:text-on-surface transition-colors">
+          <Link href={link.href} prefetch={false} className="hover:text-on-surface transition-colors">
             {link.label}
           </Link>
         </span>

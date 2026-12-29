@@ -31,11 +31,11 @@ export function TermsCheckbox({
         />
         <span className="text-body-sm text-on-surface leading-snug select-none">
           I agree to the{" "}
-          <Link href={LEGAL_PATHS.terms} className="underline hover:text-primary">
+          <Link href={LEGAL_PATHS.terms} prefetch={false} className="underline hover:text-primary">
             Terms of Use
           </Link>{" "}
           and{" "}
-          <Link href={LEGAL_PATHS.privacy} className="underline hover:text-primary">
+          <Link href={LEGAL_PATHS.privacy} prefetch={false} className="underline hover:text-primary">
             Privacy Policy
           </Link>
         </span>
