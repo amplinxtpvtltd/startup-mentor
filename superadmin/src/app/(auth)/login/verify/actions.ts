@@ -27,7 +27,7 @@ export type VerifyActionResult =
 /** Exactly six digits, nothing else. */
 const CODE_PATTERN = new RegExp(`^\\d{${OTP_LENGTH}}$`);
 
-export async function verifyCodeAction(input: { code: string; next: string | null }): Promise<VerifyActionResult> {
+export async function verifyCodeAction(input: { code: string; next: string | null; remember: boolean }): Promise<VerifyActionResult> {
   const code = typeof input?.code === "string" ? input.code : "";
   const next = safeNext(input?.next ?? undefined);
 
@@ -40,7 +40,7 @@ export async function verifyCodeAction(input: { code: string; next: string | nul
 
   let result: CodeStepResult;
   try {
-    result = await verifyLoginOtp(challenge.challengeId, code);
+    result = await verifyLoginOtp(challenge.challengeId, code, input.remember === true);
   } catch (error) {
     console.error("[auth] verifyLoginOtp failed:", error instanceof Error ? error.message : "unknown error");
     return { kind: "error", message: GENERIC_ERROR };

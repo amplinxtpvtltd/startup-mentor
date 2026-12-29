@@ -54,6 +54,8 @@ export function VerifyLoginForm({
   const [locked, setLocked] = useState(false);
   // Green note after a new code was sent.
   const [resent, setResent] = useState(false);
+  // "Remember this device for 30 days": on by default; untick on a shared computer.
+  const [remember, setRemember] = useState(true);
   const [pending, startTransition] = useTransition();
 
   /** Typing again clears the error (prototype: "otp-change" clears it). */
@@ -81,7 +83,7 @@ export function VerifyLoginForm({
     startTransition(async () => {
       try {
         // On success this call redirects and does not return.
-        const result = await verifyCodeAction({ code: value, next });
+        const result = await verifyCodeAction({ code: value, next, remember });
         if (result.kind === "wrong") {
           setError("That code is not correct. Try again.");
           setInvalid(true);
@@ -148,6 +150,12 @@ export function VerifyLoginForm({
             </p>
           )}
         </div>
+
+        {/* Skips the code on this browser for 30 days. The password is still asked every time. */}
+        <label className="flex items-start gap-2.5 text-body-sm cursor-pointer">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={locked || pending} className="mt-0.5 size-4 accent-primary" />
+          <span>Remember this device for 30 days. Do not tick this on a shared computer.</span>
+        </label>
 
         {/* Verify: spinner while the server answers; disabled when locked. */}
         <PrimaryButton icon={null} loading={pending} disabled={locked}>

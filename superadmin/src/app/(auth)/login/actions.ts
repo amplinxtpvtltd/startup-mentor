@@ -18,7 +18,7 @@ import { signInWithPassword, type PasswordStepResult } from "@/lib/auth/api";
 import { GENERIC_ERROR } from "@/lib/backend";
 import { authRoutes } from "@/lib/routes";
 import { isValidEmail } from "@/lib/validation";
-import { safeNext, saveChallenge, withNext } from "./challenge";
+import { afterLoginPath, safeNext, saveChallenge, withNext } from "./challenge";
 
 /** What the login form needs to show when the person stays on the page. */
 export type LoginActionResult =
@@ -56,6 +56,9 @@ export async function signInAction(input: { email: string; password: string; nex
   // Wrong email or password: one neutral answer. Attempts left are not shown (PRD: the alert appears only at the lock).
   if (result.kind === "invalid") return { kind: "wrong" };
   if (result.kind === "locked") return { kind: "locked", retryAfterSeconds: result.retryAfterSeconds };
+
+  // Remembered device: already signed in, no code screen.
+  if (result.kind === "signed_in") redirect(afterLoginPath(next));
 
   // Password right, code emailed: remember the challenge in the short-lived httpOnly cookie, then open the code screen.
   // `redirect` is called outside the try/catch on purpose: it works by throwing.

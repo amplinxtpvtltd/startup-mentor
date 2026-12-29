@@ -4,7 +4,8 @@
  * to our server over HTTPS and never touch browser storage.
  *
  * Rules (Superadmin PRD §2.2, System Design §4; admin OTP confirmed 24 Dec 2026):
- *  - Login = email + password, then a 6-digit code sent by email (Outlook).
+ *  - Login = email + password, then a 6-digit code sent by email (Outlook). A browser the person chose to
+ *    remember skips the code for 30 days (lib/auth/devices.ts); the password is always needed.
  *  - 5 failed password OR code attempts → account locked for 5 minutes. Counted on the
  *    server in Redis per account AND per IP; the browser only shows what it is told.
  *  - Messages never reveal whether an email exists ("Email or password is wrong").
@@ -32,6 +33,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { authRoutes } from "@/lib/routes";
+import { forgetDevices, isRememberedDevice, rememberDevice } from "./devices";
 import { ROLE_LABEL, asAdminRole } from "./rbac";
 
 /** Lock rules (Superadmin PRD §2.2). */
@@ -83,6 +85,7 @@ const sendCode = (to: string, code: string) =>
 
 /** Result of the password step. */
 export type PasswordStepResult =
+  | { kind: "signed_in" } // remembered device: no code needed
   | { kind: "code_sent"; challengeId: string; maskedEmail: string }
   | { kind: "invalid"; attemptsLeft: number }
   | { kind: "locked"; retryAfterSeconds: number };
@@ -100,7 +103,7 @@ export type LinkCheckResult =
   | { kind: "expired" }
   | { kind: "used" };
 
-/** Step 1: email + password. On success a code is emailed; no session yet. */
+/** Step 1: email + password. On success a code is emailed (no session yet), except on a remembered device. */
 export async function signInWithPassword(email: string, password: string): Promise<PasswordStepResult> {
   const db = createServiceClient();
   const locked = await lockSeconds(db, [accountKey(email), await ipKey()]);
@@ -119,6 +122,11 @@ export async function signInWithPassword(email: string, password: string): Promi
   const profile = must("profiles", await db.from("profiles").select("id, email, role, status").eq("id", data.user.id).maybeSingle());
   if (!profile || !asAdminRole(profile.role) || profile.status !== "active") return countFailure(db, email, "password");
 
+  if (await isRememberedDevice(db, profile.id)) {
+    await startSession(db, profile.id, profile.email, { device: "remembered" });
+    return { kind: "signed_in" };
+  }
+
   const challengeId = crypto.randomUUID();
   const code = newCode();
   must("admin_login_challenges", await db.from("admin_login_challenges").insert({ id: challengeId, user_id: profile.id, code_hash: keyedHash(challengeId, code) }));
@@ -127,7 +135,7 @@ export async function signInWithPassword(email: string, password: string): Promi
 }
 
 /** Step 2: the 6-digit code. On success the server sets the session cookie. */
-export async function verifyLoginOtp(challengeId: string, code: string): Promise<CodeStepResult> {
+export async function verifyLoginOtp(challengeId: string, code: string, remember: boolean): Promise<CodeStepResult> {
   const db = createServiceClient();
   const challenge = must("admin_login_challenges", await db.from("admin_login_challenges").select("user_id, profiles(email, status)").eq("id", challengeId).maybeSingle());
   const person = challenge?.profiles as unknown as { email: string; status: string } | undefined;
@@ -139,8 +147,15 @@ export async function verifyLoginOtp(challengeId: string, code: string): Promise
   if (answer === "expired") return { kind: "expired" };
   if (answer !== "ok") return countFailure(db, person.email, "code");
 
-  // Code right: make a real session for this person and keep it in our httpOnly cookies.
-  const link = await db.auth.admin.generateLink({ type: "magiclink", email: person.email });
+  // Code right: sign in, and remember this browser when the person asked for it.
+  await startSession(db, challenge.user_id, person.email);
+  if (remember) await rememberDevice(db, challenge.user_id);
+  return { kind: "signed_in" };
+}
+
+/** Makes a real session for this person and keeps it in our httpOnly cookies. Only after password AND code (or device). */
+async function startSession(db: Service, userId: string, email: string, details: Record<string, string> = {}): Promise<void> {
+  const link = await db.auth.admin.generateLink({ type: "magiclink", email });
   if (link.error) throw new Error(`generateLink: ${link.error.message}`);
   const supabase = await createClient();
   const signedIn = await supabase.auth.verifyOtp({ type: "email", token_hash: link.data.properties.hashed_token });
@@ -149,10 +164,9 @@ export async function verifyLoginOtp(challengeId: string, code: string): Promise
 
   // Mark this session as "passed the code". Until this row exists the database gives no admin rights.
   const claims = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { session_id: string };
-  must("admin_sessions", await db.from("admin_sessions").insert({ session_id: claims.session_id, user_id: challenge.user_id }));
-  must("login_succeeded", await db.rpc("login_succeeded", { p_key: accountKey(person.email) }));
-  await audit(db, "admin.login", challenge.user_id);
-  return { kind: "signed_in" };
+  must("admin_sessions", await db.from("admin_sessions").insert({ session_id: claims.session_id, user_id: userId }));
+  must("login_succeeded", await db.rpc("login_succeeded", { p_key: accountKey(email) }));
+  await audit(db, "admin.login", userId, details);
 }
 
 /** Sends a new code for the same login challenge (server enforces the 30 s wait). */
@@ -241,6 +255,7 @@ async function setPasswordWithLink(kind: "reset" | "invite", token: string, newP
   if (kind === "reset") must("invitations", await db.from("invitations").update({ used_at: new Date().toISOString() }).eq("kind", "admin_team").eq("email", found.email).is("used_at", null).is("revoked_at", null));
   // Every open panel session of this person ends, and a lock from wrong tries is lifted.
   must("admin_sessions", await db.from("admin_sessions").delete().eq("user_id", found.userId));
+  await forgetDevices(db, found.userId);
   must("login_succeeded", await db.rpc("login_succeeded", { p_key: accountKey(found.email) }));
   must("credential_events", await db.from("credential_events").insert({ user_id: found.userId, event: "password_changed" }));
   await audit(db, kind === "reset" ? "admin.password_reset" : "admin.invitation_accepted", found.userId);
