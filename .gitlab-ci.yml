@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# GitLab CI/CD: Startup + Mentor portal  →  Docker container on the VM
+# GitLab CI/CD: Startup + Mentor portal and Superadmin panel  →  two Docker containers on the VM
 #
 # Flow: push to GitHub main → mirror copies it to GitLab → this pipeline runs:
 #   1. check   lint + typecheck (in a throw-away Node container)
@@ -16,6 +16,7 @@
 #   NEXT_PUBLIC_SUPABASE_URL              browser-safe, written into the build
 #   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY  browser-safe, written into the build
 #   NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL      optional: address behind "Contact support" (hidden when empty)
+#   FIRST_ADMIN_EMAIL                     optional, once: the first Super Admin (then "Forgot password")
 #   SUPABASE_DB_PASSWORD                  database password for the migrate job (Masked and hidden)
 #   DEMO_USER_PASSWORD                    password of the demo logins, 12+ characters (Masked and hidden)
 #
@@ -38,6 +39,8 @@ stages:
 variables:
   APP_NAME: mentor-startup                  # container and image name on the VM
   APP_PORT: "3000"                          # port on the VM (container listens on 3000)
+  PORTAL_PORT: "3000"                       # Startup + Mentor portal, used in links
+  ADMIN_PORT: "3300"                        # Superadmin panel
   # 0.0.0.0 = reachable from the internal network for review.
   # Change to 127.0.0.1 once the HTTPS reverse proxy is in front (System Design §2.1).
   APP_BIND: "0.0.0.0"
@@ -60,6 +63,18 @@ check:
       docker run --rm
       --user "$(id -u):$(id -g)" -e HOME=/tmp
       -v "$CI_PROJECT_DIR":/app -w /app
+      "$NODE_IMAGE"
+      sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck"
+
+# 1b. The same checks for the Superadmin panel (its own folder and packages).
+check_superadmin:
+  stage: check
+  tags: [vm]
+  script:
+    - >
+      docker run --rm
+      --user "$(id -u):$(id -g)" -e HOME=/tmp
+      -v "$CI_PROJECT_DIR/superadmin":/app -w /app
       "$NODE_IMAGE"
       sh -c "npm ci --no-audit --no-fund && npm run lint && npm run typecheck"
 
@@ -219,6 +234,101 @@ deploy:
       docker rm -f "$APP_NAME-previous" >/dev/null 2>&1 || true
       docker image ls "$APP_NAME" --format '{{.Tag}}' | tail -n +4 | xargs -r -I{} docker rmi "$APP_NAME:{}" >/dev/null 2>&1 || true
       echo "Deployed $IMAGE on port $APP_PORT"
+
+# 3b. Superadmin panel: its own container on its own port, with its own rollback.
+deploy_superadmin:
+  stage: deploy
+  tags: [vm]
+  resource_group: vm-superadmin
+  environment:
+    name: superadmin
+  variables:
+    APP_NAME: superadmin
+    APP_PORT: "3300"
+  script:
+    - |
+      set -eu
+
+      # Stop early with a clear message if a required variable is missing.
+      : "${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in GitLab CI/CD variables}"
+      : "${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?Set NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in GitLab CI/CD variables}"
+
+      . ./ci/server-settings.sh   # server key, site addresses and mailbox, read from this VM
+      : "${SUPABASE_SECRET_KEY:?Server key not found in Supabase - set SUPABASE_SECRET_KEY in GitLab}"
+      : "${ADMIN_SITE_URL:?Set ADMIN_SITE_URL in GitLab CI/CD variables}"
+      : "${PORTAL_SITE_URL:?Set PORTAL_SITE_URL in GitLab CI/CD variables}"
+      # The login code is sent by email: the panel starts without a mailbox, but nobody can log in.
+      [ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_FROM:-}" ] || echo "WARNING: SMTP_HOST / SMTP_FROM are not set - nobody can log in to Superadmin"
+      # "-e NAME" (no value) copies it from this shell, so no secret is shown in "ps" or in the log.
+      export SUPABASE_SECRET_KEY ADMIN_SITE_URL PORTAL_SITE_URL SMTP_HOST="${SMTP_HOST:-}" SMTP_FROM="${SMTP_FROM:-}" \
+        SMTP_PORT="${SMTP_PORT:-587}" SMTP_USER="${SMTP_USER:-}" SMTP_PASSWORD="${SMTP_PASSWORD:-}"
+
+      # Image tagged with the commit ID (never "latest"), so every deploy is traceable.
+      IMAGE="$APP_NAME:$CI_COMMIT_SHORT_SHA"
+      echo "Building $IMAGE"
+      docker build \
+        --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" \
+        --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" \
+        -t "$IMAGE" superadmin
+
+      # Rollback: show the new container's last logs, remove it, and bring the
+      # previous one back. Used when the new one fails to start or to become healthy.
+      rollback() {
+        echo "Deploy failed ($1) - rolling back"
+        docker logs --tail 50 "$APP_NAME" 2>/dev/null || true
+        docker rm -f "$APP_NAME" >/dev/null 2>&1 || true
+        if docker container inspect "$APP_NAME-previous" >/dev/null 2>&1; then
+          docker rename "$APP_NAME-previous" "$APP_NAME"
+          docker start "$APP_NAME" >/dev/null
+          echo "Previous version restored"
+        fi
+        exit 1
+      }
+
+      # Keep the running container as "-previous" so we can roll back to it.
+      docker rm -f "$APP_NAME-previous" >/dev/null 2>&1 || true
+      if docker container inspect "$APP_NAME" >/dev/null 2>&1; then
+        docker stop "$APP_NAME" >/dev/null
+        docker rename "$APP_NAME" "$APP_NAME-previous"
+      fi
+
+      # Start the new container: auto-restart, memory/CPU limits for the shared
+      # 8 GB VM, no extra Linux privileges. If it cannot start (e.g. port in use), roll back.
+      docker run -d --name "$APP_NAME" \
+        --restart unless-stopped \
+        -p "$APP_BIND:$APP_PORT:3300" \
+        --memory 512m --cpus 1 \
+        --cap-drop ALL --security-opt no-new-privileges \
+        -e SUPABASE_SECRET_KEY -e ADMIN_SITE_URL -e PORTAL_SITE_URL \
+        -e SMTP_HOST -e SMTP_PORT -e SMTP_USER -e SMTP_PASSWORD -e SMTP_FROM \
+        "$IMAGE" >/dev/null || rollback "container did not start"
+
+      # Wait up to ~3 minutes for the Dockerfile health check to report "healthy".
+      STATUS=starting
+      for i in $(seq 1 36); do
+        STATUS=$(docker inspect -f '{{.State.Health.Status}}' "$APP_NAME" 2>/dev/null || echo missing)
+        [ "$STATUS" = healthy ] || [ "$STATUS" = unhealthy ] || [ "$STATUS" = missing ] && break
+        sleep 5
+      done
+
+      # Not healthy → roll back.
+      [ "$STATUS" = healthy ] || rollback "container is $STATUS"
+
+      # Healthy → remove the old container and keep only the 3 newest images
+      # (older ones are deleted to save disk; redeploy an old commit to roll back further).
+      docker rm -f "$APP_NAME-previous" >/dev/null 2>&1 || true
+      docker image ls "$APP_NAME" --format '{{.Tag}}' | tail -n +4 | xargs -r -I{} docker rmi "$APP_NAME:{}" >/dev/null 2>&1 || true
+      echo "Deployed $IMAGE on port $APP_PORT"
+
+      # First Super Admin: only when FIRST_ADMIN_EMAIL is set and there is none yet.
+      if [ -n "${FIRST_ADMIN_EMAIL:-}" ]; then
+        export PGPASSWORD="${SUPABASE_DB_PASSWORD:?Set SUPABASE_DB_PASSWORD in GitLab CI/CD variables}"
+        docker exec -i -e PGPASSWORD "$DB_CONTAINER" psql -h 127.0.0.1 -U postgres -d postgres -X -q \
+          -v ON_ERROR_STOP=1 -v admin_email="$FIRST_ADMIN_EMAIL" -f - < ci/first-admin.sql
+      else
+        echo "FIRST_ADMIN_EMAIL is not set - no first Super Admin created"
+      fi
+
 
 # 4. PROTOTYPE ONLY – remove before release (this job, its stage and supabase/seed/).
 #    Creates the demo startup and demo mentor logins in the review database.

@@ -1,0 +1,355 @@
+/*
+ * Global styles for the Superadmin panel.
+ *
+ * Tailwind CSS v4 is compiled at build time (the prototype's Play CDN must never
+ * be used in production, Superadmin PRD §11.2).
+ *
+ * Design tokens are copied from the prototype's `code/superadmin/theme.js`, so the
+ * panel keeps the same look as the Startup and Mentor portals (one product).
+ * Status colours follow Superadmin PRD §7:
+ *   amber = pending / warning, green = done, grey = closed, blue = scheduled, red = error.
+ */
+@import "tailwindcss";
+
+@theme {
+  /* ---- Brand ---- */
+  --color-primary: #003068;
+  --color-primary-container: #0d468d;
+  --color-primary-hover: #0a3670;
+  --color-on-primary: #ffffff;
+  --color-primary-soft: #ecf0ff; /* active menu item background */
+  --color-secondary: #216772;
+  --color-link: #135e69;
+  --color-gradient-start: #1f7bb6;
+  --color-gradient-end: #3dc2ab;
+
+  /* ---- Surfaces and text ---- */
+  --color-surface: #f4f6f9;
+  --color-surface-card: #ffffff;
+  --color-surface-container-low: #eff4ff;
+  --color-surface-container-high: #dde9ff;
+  --color-on-surface: #0d1c2f;
+  --color-on-surface-variant: #434751;
+  --color-text-heading: #1a1a1a;
+  --color-text-caption: #64748b;
+  --color-border-subtle: #e2e8f0;
+  --color-outline-variant: #c3c6d2;
+  --color-skeleton: #e5e9f0;
+
+  /* ---- Status (badges, alerts) ---- */
+  --color-status-error: #dc2626;
+  --color-error-container: #fee2e2;
+  --color-on-error-container: #991b1b;
+  --color-amber-bg: #fef3c7;
+  --color-amber-text: #92400e;
+  --color-green-bg: #dcfce7;
+  --color-green-text: #166534;
+  --color-grey-bg: #f1f5f9;
+  --color-grey-text: #475569;
+  --color-blue-bg: #dbeafe;
+  --color-blue-text: #1e40af;
+  --color-disabled-bg: #e2e8f0;
+  --color-disabled-text: #64748b;
+  /* Shared with the Startup / Mentor app (form parts copied from there use them). */
+  --color-status-warning: #d97706;
+  --color-status-success: #16a34a;
+  --color-surface-container: #e6eeff;
+  --color-outline: #737782;
+
+  /* ---- Font: set from next/font in layout.tsx ---- */
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", sans-serif;
+
+  /* ---- Type scale (same values as theme.js) ---- */
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.04em;
+  --text-label-sm--font-weight: 600;
+  --text-label-md: 14px;
+  --text-label-md--line-height: 20px;
+  --text-label-md--letter-spacing: 0.01em;
+  --text-label-md--font-weight: 600;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--font-weight: 400;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--font-weight: 400;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-lg--font-weight: 400;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 600;
+  --text-headline-sm: 20px;
+  --text-headline-sm--line-height: 28px;
+  --text-headline-sm--font-weight: 600;
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 32px;
+  --text-headline-md--letter-spacing: -0.01em;
+  --text-headline-md--font-weight: 600;
+
+  /* ---- Motion (Superadmin PRD §9: every animation 120–280 ms) ---- */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade: ap-fade 0.22s ease backwards;
+  --animate-up: ap-up 0.24s var(--ease-out-soft) backwards;
+  --animate-down: ap-down 0.18s var(--ease-out-soft) backwards;
+  --animate-pop: ap-pop 0.22s var(--ease-out-soft) backwards;
+  --animate-sheet: ap-sheet 0.28s var(--ease-out-soft) backwards;
+}
+
+/* Keyframes use "backwards" fill only, so no element keeps a transform after it animates
+   (fixed bars stay put). Same names as the prototype's motion.js. */
+@keyframes ap-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ap-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes ap-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes ap-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@keyframes ap-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sk-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+/* Page basics: no extra margin, no pull-to-refresh bounce. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+body {
+  overscroll-behavior: none;
+}
+
+/* The HTML "hidden" attribute must always win over utility classes such as "flex". */
+[hidden] {
+  display: none !important;
+}
+
+/* Edge adds its own password eye and clear icon. Hide them, because our password
+   fields have their own show/hide button (otherwise two eyes appear). */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+/*
+ * Material Symbols icon font (Apache License 2.0), served from our own app: no browser calls
+ * Google, and icons still work when a network blocks Google. `block` keeps the icon NAME
+ * (e.g. "download") hidden while the font loads; the fixed 1em box means that a name can never
+ * spread over a button next to it.
+ */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/material-symbols-outlined.woff2") format("woff2");
+}
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Material Symbols: `icon-fill` switches an icon to its filled style. */
+.icon-fill {
+  font-variation-settings: "FILL" 1;
+}
+/* The rule above sets display:inline-block outside any layer; let `hidden` still hide icons. */
+.material-symbols-outlined.hidden {
+  display: none;
+}
+
+/*
+ * Form fields and code boxes, used by the shared TextField, PasswordField, Select,
+ * Textarea and OtpInput (classes `field` and `otp-box`). Look comes from the prototype:
+ * white box, grey outline, blue border + soft ring on focus, red when invalid.
+ * In the "components" layer so a page can still adjust one field with Tailwind classes.
+ */
+@layer components {
+  /* One text / email / password input. */
+  .field {
+    width: 100%;
+    height: 3rem;
+    padding: 0 1rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-outline-variant, #c3c6d2);
+    background: var(--color-surface-card, #ffffff);
+    color: var(--color-on-surface, #0d1c2f);
+    font-size: 14px;
+    line-height: 22px;
+    outline: none;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .field::placeholder {
+    color: rgba(100, 116, 139, 0.7);
+  }
+  /* Focus: blue border + soft ring (prototype: focus:border-primary-container focus:ring-2 ring-primary-container/20). */
+  .field:focus {
+    border-color: var(--color-primary-container, #0d468d);
+    box-shadow: 0 0 0 2px rgba(13, 70, 141, 0.2);
+  }
+  /* Wrong email / password, or a failed rule: red border (colour is not the only signal; a message is shown too). */
+  .field[aria-invalid="true"] {
+    border-color: var(--color-status-error, #dc2626);
+  }
+  .field[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+  }
+  /* Locked account or a fixed value (invitation email): grey and not editable. */
+  .field:disabled {
+    background: var(--color-disabled-bg, #e2e8f0);
+    color: var(--color-disabled-text, #64748b);
+    cursor: not-allowed;
+  }
+  @media (min-width: 640px) {
+    .field {
+      height: 42px;
+      padding: 0 0.875rem;
+    }
+  }
+
+  /* One box of the 6-digit login code (prototype: w-full h-12 text-center rounded-lg, text-title). */
+  .otp-box {
+    width: 100%;
+    height: 3rem;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-heading, #1a1a1a);
+    background: var(--color-surface-card, #ffffff);
+    border: 1px solid var(--color-outline-variant, #c3c6d2);
+    border-radius: 0.5rem;
+    outline: none;
+    caret-color: var(--color-primary, #003068);
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  /* A box that holds a digit gets the brand border, so progress is visible. */
+  .otp-box.filled {
+    border-color: var(--color-primary-container, #0d468d);
+  }
+  .otp-box:focus {
+    border-color: var(--color-primary-container, #0d468d);
+    box-shadow: 0 0 0 2px rgba(13, 70, 141, 0.2);
+  }
+  /* Wrong code: red boxes and a small shake (the shake is switched off by "Reduce motion" in globals.css). */
+  .otp-box[aria-invalid="true"] {
+    border-color: var(--color-status-error, #dc2626);
+    animation: auth-otp-shake 0.35s;
+  }
+  /* Locked: the boxes cannot be typed in. */
+  .otp-box:disabled {
+    background: var(--color-disabled-bg, #e2e8f0);
+    color: var(--color-disabled-text, #64748b);
+    cursor: not-allowed;
+  }
+
+  @keyframes auth-otp-shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-4px);
+    }
+    75% {
+      transform: translateX(4px);
+    }
+  }
+}
+
+/* Loading skeleton block (Skeleton component): grey block with a soft moving light band. */
+@layer components {
+  .sk {
+    background: linear-gradient(90deg, #e5e9f0 25%, #f1f4f8 37%, #e5e9f0 63%);
+    background-size: 400% 100%;
+    animation: sk-shimmer 1.4s ease infinite;
+    border-radius: 8px;
+  }
+}
+
+/* Page content fades in when the router swaps pages; header and sidebar stay still (persistent shell). */
+.page-enter {
+  animation: var(--animate-fade);
+}
+
+/* Error messages and result banners slide in a little. */
+[role="alert"] {
+  animation: var(--animate-down);
+}
+
+/* Buttons: smooth colour change, and a small press. */
+button,
+a[href] {
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity 0.15s ease,
+    transform 0.12s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Table rows and cards: a soft hover on devices with a mouse. */
+@media (hover: hover) {
+  tbody tr:hover {
+    background-color: rgb(11 42 91 / 0.035);
+  }
+}
+
+/* "Reduce motion" in the system turns every animation off (Superadmin PRD §9). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}

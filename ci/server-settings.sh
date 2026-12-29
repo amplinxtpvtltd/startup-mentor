@@ -22,17 +22,16 @@ if [ -z "${SUPABASE_SECRET_KEY:-}" ]; then
   if [ -n "$SUPABASE_SECRET_KEY" ]; then echo "Server key: read from Supabase on this VM"; fi
 fi
 
-# 2. Address people open: the same host as Supabase, on the portal's port.
-#    Only for plain http. Behind HTTPS and a domain name, set PORTAL_SITE_URL in GitLab.
-if [ -z "${PORTAL_SITE_URL:-}" ]; then
-  case "${NEXT_PUBLIC_SUPABASE_URL:-}" in
-    http://*)
-      site_host=${NEXT_PUBLIC_SUPABASE_URL#http://}
-      PORTAL_SITE_URL="http://${site_host%%[:/]*}:${APP_PORT:-3000}"
-      echo "Portal address: same host as Supabase, port ${APP_PORT:-3000}"
-      ;;
-  esac
-fi
+# 2. Addresses people open: the same host as Supabase, each app on its own port.
+#    Only for plain http. Behind HTTPS and domain names, set both in GitLab.
+case "${NEXT_PUBLIC_SUPABASE_URL:-}" in
+  http://*)
+    site_host=${NEXT_PUBLIC_SUPABASE_URL#http://}
+    site_host=${site_host%%[:/]*}
+    if [ -z "${PORTAL_SITE_URL:-}" ]; then PORTAL_SITE_URL="http://$site_host:${PORTAL_PORT:-3000}"; fi
+    if [ -z "${ADMIN_SITE_URL:-}" ]; then ADMIN_SITE_URL="http://$site_host:${ADMIN_PORT:-3300}"; fi
+    ;;
+esac
 
 # 3. Mailbox for the emailed codes: reuse the one Supabase sends with, if a real one is set there.
 #    "supabase-mail" and example.com are the placeholders of a new installation: they send nothing.
