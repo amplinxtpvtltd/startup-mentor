@@ -1,0 +1,169 @@
+/* Styles for LogoLoader.tsx: the first-open loading screen. CSS only, so it runs without JavaScript. */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  background: var(--color-surface, #f8f9ff);
+}
+
+/* Invisible for the first half second, so a fast page never flashes the logo. */
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  animation: appear 0.3s 0.5s both;
+}
+
+.logo {
+  width: min(86vw, 560px, 100vh);
+  height: auto;
+  overflow: visible;
+}
+
+/* Intro (about one second): swooshes sweep in, letters are outlined then filled, the lower lines fade in. */
+.sweep {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 120;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 0.7s cubic-bezier(0.55, 0.05, 0.25, 1) forwards;
+}
+.letter {
+  stroke: #1fbfc4;
+  stroke-width: 2.4;
+  stroke-dasharray: 1;
+  animation: build 0.8s ease-out both;
+}
+.words {
+  animation: appear 0.4s both;
+}
+
+/* Waiting loop: light runs up the swooshes, the arrow nudges forward, a shine crosses the letters. */
+.flow {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 120;
+  stroke-dasharray: 0.14 1.2;
+  stroke-dashoffset: 0.14;
+  opacity: 0.8;
+  animation: flow 1.6s linear infinite;
+}
+.arrow {
+  transform-box: fill-box;
+  transform-origin: 70% 30%;
+  animation:
+    appear 0.3s 1s both,
+    nudge 1.6s 1.6s ease-in-out infinite;
+}
+.shine {
+  transform: skewX(-20deg);
+  animation: shine 2.8s 1.6s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+}
+
+/* Moving bar under the logo: the clearest "still loading" sign. */
+.bar {
+  position: relative;
+  width: min(60vw, 240px);
+  height: 4px;
+  margin-top: 30px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #17286b1a;
+}
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #17286b, #20c4cb);
+  animation: slide 1.3s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+}
+
+/* Messages are stacked in one grid cell and take turns. */
+.messages {
+  display: grid;
+  margin-top: 14px;
+  text-align: center;
+  color: #17286b;
+  font-size: 15px;
+  font-weight: 600;
+}
+.messages p {
+  grid-area: 1 / 1;
+}
+.first {
+  animation: hide 0s 6s forwards;
+}
+.slow {
+  visibility: hidden;
+  animation:
+    show 0s 6s forwards,
+    hide 0s 15s forwards;
+}
+.stuck {
+  visibility: hidden;
+  animation: show 0s 15s forwards;
+}
+.retry {
+  visibility: hidden;
+  margin-top: 16px;
+  padding: 11px 24px;
+  border-radius: 999px;
+  background: #17286b;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  animation: show 0s 15s forwards;
+}
+.retry:focus-visible {
+  outline: 3px solid #20c4cb;
+  outline-offset: 2px;
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes show {
+  to { visibility: visible; }
+}
+@keyframes hide {
+  to { visibility: hidden; }
+}
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes build {
+  0% { fill-opacity: 0; stroke-opacity: 1; stroke-dashoffset: 1; }
+  60% { fill-opacity: 0; stroke-opacity: 1; stroke-dashoffset: 0; }
+  100% { fill-opacity: 1; stroke-opacity: 0; stroke-dashoffset: 0; }
+}
+@keyframes flow {
+  to { stroke-dashoffset: -1.2; }
+}
+@keyframes nudge {
+  50% { transform: translate(12px, -9px); }
+}
+@keyframes shine {
+  0% { transform: translateX(0) skewX(-20deg); }
+  55%, 100% { transform: translateX(2300px) skewX(-20deg); }
+}
+@keyframes slide {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(230%); }
+}
+
+/* "Reduce motion": a still logo and a bar that only fades. The timed messages keep working. */
+@media (prefers-reduced-motion: reduce) {
+  .sweep { animation: none; stroke-dashoffset: 0; }
+  .letter, .words, .arrow { animation: none; stroke-opacity: 0; }
+  .flow, .shine { display: none; }
+  .bar i { width: 100%; animation: appear 1.4s ease-in-out infinite alternate; }
+}
