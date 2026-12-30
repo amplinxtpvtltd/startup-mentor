@@ -7,7 +7,7 @@
 #   build  compiles the app
 #   run    keeps just the built server (no source code, no build tools)
 #
-# Needs BuildKit (the default in current Docker) for the "--mount=type=cache" lines.
+# Works without BuildKit / buildx (the VM uses the classic Docker builder).
 #
 # Build:  docker build -t aeco-superadmin:0.1.0 \
 #           --build-arg NEXT_PUBLIC_SUPABASE_URL=https://api.<your-domain> \
@@ -28,8 +28,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS deps
 # Only the package files, so this slow step is reused when only code changes.
 COPY package.json package-lock.json ./
-# The cache mount keeps downloaded packages between builds, outside the image.
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 
 # ---- Stage 2: build the app ----------------------------------------------
 FROM base AS build
@@ -45,8 +44,7 @@ ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 
 # "standalone" output: a small server with only the packages it needs.
-# The cache mount makes the next build faster. Each app has its own cache id.
-RUN --mount=type=cache,id=next-superadmin,target=/app/.next/cache npm run build
+RUN npm run build
 
 # ---- Stage 3: the image that runs ----------------------------------------
 FROM base AS run
