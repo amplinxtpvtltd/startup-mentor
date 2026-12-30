@@ -20,3 +20,6 @@ out
 # Local test and log files
 npm-debug.log*
 .DS_Store
+
+# Documents are not needed to build the app
+*.md

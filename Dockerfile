@@ -1,9 +1,12 @@
 # ---------------------------------------------------------------------------
-# Dockerfile (simple, one stage) - packs the Startup + Mentor portal into an image.
+# Dockerfile (multi-stage) - packs the Startup + Mentor portal into an image.
 #
-# Read it top to bottom: each step is one line of work.
-# Trade-off: the image is bigger than a multi-stage one (it keeps the build
-# tools). It is easier to read; we can switch to multi-stage later.
+# Three stages. Only the LAST one becomes the image that runs:
+#   deps   installs the packages
+#   build  compiles the app
+#   run    keeps just the built server (no source code, no build tools)
+#
+# Needs BuildKit (the default in current Docker) for the "--mount=type=cache" lines.
 #
 # Build:  docker build -t mentor-startup:0.1.0 \
 #           --build-arg NEXT_PUBLIC_SUPABASE_URL=http://<vm-ip>:8000 \
@@ -14,22 +17,27 @@
 # Pass them at run time (environment variables / vault).
 # ---------------------------------------------------------------------------
 
-# 1. Start from a small Linux with Node installed. Version is pinned (no "latest").
-FROM node:22.14.0-alpine3.21
-
-# 2. Work inside the /app folder (Docker creates it if it is missing).
+# Small Linux with Node, shared by all stages. Version is pinned (no "latest").
+FROM node:22.14.0-alpine3.21 AS base
 WORKDIR /app
+# Do not send Next.js usage statistics from our server.
+ENV NEXT_TELEMETRY_DISABLED=1
 
-# 3. Install packages. We copy the package files first so Docker can reuse
-#    this slow step when only the code changes.
-COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci
+# ---- Stage 1: install packages -------------------------------------------
+FROM base AS deps
+# Only the package files, so this slow step is reused when only code changes.
+COPY package.json package-lock.json ./
+# The cache mount keeps downloaded packages between builds, outside the image.
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
-# 4. Copy the app code (.dockerignore keeps .env, node_modules etc. out).
-COPY --chown=node:node . .
+# ---- Stage 2: build the app ----------------------------------------------
+FROM base AS build
+COPY --from=deps /app/node_modules ./node_modules
+# The app code (.dockerignore keeps .env, node_modules etc. out).
+COPY . .
 
-# 5. Public settings. They are written into the browser code at BUILD time.
-#    Only browser-safe values here (URL, publishable key). Never a secret key.
+# Public settings. They are written into the browser code at BUILD time.
+# Only browser-safe values here (URL, publishable key). Never a secret key.
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 # Address behind "Contact support". Empty = the link is hidden.
@@ -38,25 +46,32 @@ ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
     NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL=$NEXT_PUBLIC_MENTOR_SUPPORT_EMAIL
 
-# 6. Build the app. next.config.ts uses "standalone", which makes a small server
-#    in .next/standalone. That server needs the static files next to it,
-#    so we copy them there.
-RUN npm run build && cp -r .next/static .next/standalone/.next/static
+# next.config.ts uses "standalone": a small server with only the packages it needs.
+# The cache mount makes the next build faster. Each app has its own cache id.
+RUN --mount=type=cache,id=next-mentor-startup,target=/app/.next/cache npm run build
 
-# 7. Run settings: production mode, listen on all networks, port 3000.
+# ---- Stage 3: the image that runs ----------------------------------------
+FROM base AS run
+
+# Production mode, listen on all networks, port 3000.
 ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000
+
+# Copy only the built server and the browser files. They stay owned by root,
+# so the running app cannot change its own code.
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+# The one folder the server may write to (its page and data cache).
+RUN mkdir -p .next/cache && chown node:node .next/cache
+
+# Run as the normal user "node", not root.
+USER node
 EXPOSE 3000
 
-# 8. Docker marks the container "unhealthy" if the site stops answering.
+# Docker marks the container "unhealthy" if the site stops answering.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1
 
-# 9. From here on, run as the normal user "node", not root. The install and build
-#    above needed root; the running app does not. If someone hacks the app,
-#    they only get this user's small rights.
-USER node
-
-# 10. Start the server.
-CMD ["node", ".next/standalone/server.js"]
+# Start the server.
+CMD ["node", "server.js"]

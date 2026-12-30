@@ -23,3 +23,10 @@ npm-debug.log*
 
 # The Superadmin panel is built into its own image (docker build ... superadmin)
 superadmin
+
+# Not needed to build the app: CI scripts, database SQL and documents
+.github
+.gitlab-ci.yml
+ci
+supabase
+*.md
