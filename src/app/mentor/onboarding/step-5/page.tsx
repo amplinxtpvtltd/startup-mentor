@@ -6,7 +6,7 @@ import { getAgreementTemplates, getOnboardingAnswers } from "@/lib/mentor/onboar
 export const metadata: Metadata = { title: "Onboarding — Download & sign" };
 
 /**
- * Onboarding steps 4 and 5 of 6: download the NDA and MoA, then sign them on paper
+ * Onboarding steps 5 and 6 of 7: download the NDA and MoA, then sign them on paper
  * (/mentor/onboarding/step-5, Mentor PRD M-13). `#sign` jumps to the signing card.
  */
 export default async function MentorOnboardingStep5() {

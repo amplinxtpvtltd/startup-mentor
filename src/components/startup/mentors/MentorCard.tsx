@@ -42,10 +42,13 @@ export function MentorCard({ mentor, connection }: { mentor: Mentor; connection:
 
       <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
         <ModelBadge model={mentor.model} />
-        <span className="flex items-center gap-1 text-body-sm text-text-caption">
-          <Icon name="schedule" size={16} className="text-secondary" />
-          Available {mentor.hours} hrs/month
-        </span>
+        {/* Hours are no longer asked from new mentors: shown only when saved earlier */}
+        {mentor.hours > 0 && (
+          <span className="flex items-center gap-1 text-body-sm text-text-caption">
+            <Icon name="schedule" size={16} className="text-secondary" />
+            Available {mentor.hours} hrs/month
+          </span>
+        )}
       </div>
 
       <div className="flex-1 min-h-5" /> {/* spacer: keeps the buttons at the bottom so they line up across cards */}

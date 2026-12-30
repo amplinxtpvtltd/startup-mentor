@@ -91,10 +91,13 @@ export function MentorProfileScreen({ data }: { data: MentorProfileData }) {
                   </p>
                   <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-3">
                     <ModelBadge model={mentor.model} />
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low text-primary-container text-label-sm">
-                      <Icon name="schedule" size={14} />
-                      Available {mentor.hours} hrs/month
-                    </span>
+                    {/* Hours are no longer asked from new mentors: shown only when saved earlier */}
+                    {mentor.hours > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low text-primary-container text-label-sm">
+                        <Icon name="schedule" size={14} />
+                        Available {mentor.hours} hrs/month
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

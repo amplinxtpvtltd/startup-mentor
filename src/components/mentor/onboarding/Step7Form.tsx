@@ -8,7 +8,7 @@ import { announceMoment } from "@/components/motion/moments";
 import { Icon } from "@/components/ui/Icon";
 import { currentTime } from "@/lib/datetime";
 import { BIO_MAX, BIO_MIN, getSignedCopyUrl, newestDraft, onboardingStepHref, submitOnboarding, uploadSignedCopy, type MentorStep7Draft, type OnboardingAccount, type OnboardingAnswers } from "@/lib/mentor/onboarding";
-import { DOMAINS, EXPERIENCE, isLinkedIn, STAGES } from "@/lib/mentor/profile";
+import { DAYS, DOMAINS, EXPERIENCE, isLinkedIn, modelOf, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
 import { safeStorageUrl } from "@/lib/safeUrl";
 import { useMounted } from "@/lib/useMounted";
@@ -29,7 +29,7 @@ const fmtSize = (bytes: number) => (bytes >= 1048576 ? `${Math.round(bytes / 104
 const blank = (value: unknown) => value == null || String(value).trim() === "";
 
 /** What the earlier steps saved (sent by the server). */
-type Answers = Pick<OnboardingAnswers, "step1" | "step2" | "step3" | "step5">;
+type Answers = Pick<OnboardingAnswers, "step1" | "step2" | "step3" | "step4" | "step5">;
 
 interface Problem {
   step: number;
@@ -39,7 +39,7 @@ interface Problem {
 
 /** Same rules as each step's Next. The database runs them again on submit. */
 function checkAll(a: Answers, uploads: MentorStep7Draft, hasPhone: boolean): Problem[] {
-  const { step1: s1, step2: s2, step3: s3, step5: s5 } = a;
+  const { step1: s1, step2: s2, step3: s3, step4: s4, step5: s5 } = a;
   const bioLength = s2.bio.trim().length;
   const otherOn = s3.domains.includes("other");
   const found = (step: number, label: string, problems: Array<string | false>): Problem => ({ step, label, problems: problems.filter((p): p is string => !!p) });
@@ -47,25 +47,26 @@ function checkAll(a: Answers, uploads: MentorStep7Draft, hasPhone: boolean): Pro
     found(1, "Personal details", [blank(s1.fullName) && "Full name is missing", blank(s1.city) && "City is missing", blank(s1.state) && "State is missing", !blank(s1.linkedin) && !isLinkedIn(s1.linkedin.trim()) && "LinkedIn link is not valid", !hasPhone && !isValidPhone(s1.phoneCountry, s1.phone) && "Phone number is missing"]),
     found(2, "Professional details", [blank(s2.designation) && "Designation is missing", blank(s2.organisation) && "Organisation is missing", blank(s2.experience) && "Years of experience is missing", bioLength < BIO_MIN && `Short bio is too short (${bioLength} of ${BIO_MIN} characters)`, bioLength > BIO_MAX && `Short bio is over ${BIO_MAX} characters`]),
     found(3, "Expertise", [s3.domains.length === 0 && "Choose at least 1 domain", otherOn && s3.otherDomains.length === 0 && "Add at least 1 other domain", s3.skills.length < 3 && "Add at least 3 skills"]),
-    found(4, "NDA & MoA downloaded", [!(s5.downloaded.nda && s5.downloaded.moa) && "Download both documents"]),
-    found(5, "Documents signed", [!s5.signed && "Confirm you have signed both documents"]),
-    found(6, "Signed copies uploaded", DOCS.map((d) => !uploads[d.id] && `${d.label} is missing`)),
+    found(4, "Engagement model", [modelOf(s4.model).note && blank(s4.note) && modelOf(s4.model).error.replace(/\.$/, ""), s4.days.length === 0 && "Choose at least 1 day"]),
+    found(5, "NDA & MoA downloaded", [!(s5.downloaded.nda && s5.downloaded.moa) && "Download both documents"]),
+    found(6, "Documents signed", [!s5.signed && "Confirm you have signed both documents"]),
+    found(7, "Signed copies uploaded", DOCS.map((d) => !uploads[d.id] && `${d.label} is missing`)),
   ];
 }
 
-/** "Go to step N" link. Step 6 items scroll to the upload box on this page. */
+/** "Go to step N" link. Step 7 items scroll to the upload box on this page. */
 const GoLink = ({ step }: { step: number }) => (
-  <Link href={step === 6 ? "#uploads" : onboardingStepHref(step)} className="text-label-sm text-status-error underline hover:no-underline shrink-0">
+  <Link href={step === 7 ? "#uploads" : onboardingStepHref(step)} className="text-label-sm text-status-error underline hover:no-underline shrink-0">
     Go to step {step}
   </Link>
 );
 
-/** Step 6 of the Mentor onboarding: Upload the signed copies, review, and submit for approval (Mentor PRD M-14). */
+/** Step 7 of the Mentor onboarding: Upload the signed copies, review, and submit for approval (Mentor PRD M-14). */
 export function Step7Form({ account, answers }: { account: OnboardingAccount; answers: OnboardingAnswers }) {
   const mounted = useMounted();
   if (!mounted) {
     return (
-      <MentorWizardFrame step={6} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={false} savedAt={null} bare wide backHref={onboardingStepHref(5)} onNext={() => undefined}>
+      <MentorWizardFrame step={7} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={false} savedAt={null} bare wide backHref={onboardingStepHref(6)} onNext={() => undefined}>
         <div className="h-96" aria-hidden="true" />
       </MentorWizardFrame>
     );
@@ -75,12 +76,13 @@ export function Step7Form({ account, answers }: { account: OnboardingAccount; an
 
 function Step7Editor({ account, answers: fromServer }: { account: OnboardingAccount; answers: OnboardingAnswers }) {
   const router = useRouter();
-  // The answers of steps 1 to 5, with anything saved since the server sent them.
+  // The answers of steps 1 to 6, with anything saved since the server sent them.
   const [answers] = useState<OnboardingAnswers>(() => ({
     ...fromServer,
     step1: newestDraft("step1", fromServer.step1),
     step2: newestDraft("step2", fromServer.step2),
     step3: newestDraft("step3", fromServer.step3),
+    step4: newestDraft("step4", fromServer.step4),
     step5: newestDraft("step5", fromServer.step5),
   }));
   // The uploads start from what the server has; a newly picked file replaces its entry.
@@ -175,13 +177,16 @@ function Step7Editor({ account, answers: fromServer }: { account: OnboardingAcco
     }
   }
 
-  const { step1: s1, step2: s2, step3: s3 } = answers;
+  const { step1: s1, step2: s2, step3: s3, step4: s4 } = answers;
+  const days = DAYS.filter((d) => s4.days.includes(d.id)).map((d) => d.label);
+  const model = modelOf(s4.model);
   const domains = [...s3.domains.filter((d) => d !== "other").map((d) => (DOMAINS as Record<string, string>)[d] ?? d), ...(s3.domains.includes("other") ? s3.otherDomains : [])];
   const stages = s3.stages.map((s) => (STAGES as Record<string, string>)[s] ?? s);
   const reviewRows: Array<{ step: number; icon: string; title: string; main: string; sub: string }> = [
     { step: 1, icon: "badge", title: "Personal details", main: s1.fullName || "Name missing", sub: [account.phone || [s1.phoneCountry, s1.phone].filter(() => s1.phone).join(" "), account.email, [s1.city, s1.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ") },
     { step: 2, icon: "work", title: "Professional details", main: [s2.designation, s2.organisation].filter(Boolean).join(", ") || "Not filled", sub: [EXPERIENCE[s2.experience] ? `${EXPERIENCE[s2.experience]} experience` : "", s2.bio ? `Bio: ${s2.bio.length} characters` : "No bio"].filter(Boolean).join(" · ") },
     { step: 3, icon: "psychology", title: "Expertise", main: domains.join(", ") || "No domains chosen", sub: [`${s3.skills.length} skills${s3.skills.length ? `: ${s3.skills.join(", ")}` : ""}`, stages.length ? `Stages: ${stages.join(", ")}` : ""].filter(Boolean).join(" · ") },
+    { step: 4, icon: "handshake", title: "Engagement", main: model.label, sub: [days.join(", ") || "No days chosen", model.note ? s4.note : ""].filter(Boolean).join(" · ") },
   ];
 
   const submitContent: ReactNode = (
@@ -228,7 +233,7 @@ function Step7Editor({ account, answers: fromServer }: { account: OnboardingAcco
   ) : null;
 
   return (
-    <MentorWizardFrame step={6} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={busy} savedAt={savedAt} bare wide errorSteps={errorSteps} backHref={onboardingStepHref(5)} nextContent={submitContent} nextBusy={submitting || busy} onNext={handleSubmit} above={<>{summaryBox}{submitError}</>}>
+    <MentorWizardFrame step={7} title={TITLE} mobileTitle={TITLE} subtitle={SUBTITLE} saving={busy} savedAt={savedAt} bare wide errorSteps={errorSteps} backHref={onboardingStepHref(6)} nextContent={submitContent} nextBusy={submitting || busy} onNext={handleSubmit} above={<>{summaryBox}{submitError}</>}>
       {/* Uploads + review (8 columns) and the submit checklist (4 columns); stacked on phones */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-5">
@@ -244,7 +249,7 @@ function Step7Editor({ account, answers: fromServer }: { account: OnboardingAcco
             </div>
           </section>
 
-          {/* Review your details (steps 1 to 3) with Edit links */}
+          {/* Review your details (steps 1 to 4) with Edit links */}
           <section className="bg-surface-card rounded-xl shadow-sm p-5 sm:p-6" aria-labelledby="review-title">
             <h2 id="review-title" className="text-title text-text-heading">Review your details</h2>
             <p className="text-body-sm text-text-caption mt-0.5 mb-4">This is what AmpliNxt will review. Use Edit to change anything.</p>
@@ -277,7 +282,7 @@ function Step7Editor({ account, answers: fromServer }: { account: OnboardingAcco
         <aside className="lg:col-span-4 lg:sticky lg:top-40 bg-surface-card rounded-xl shadow-sm p-5 sm:p-6" aria-labelledby="check-title">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 id="check-title" className="text-title text-text-heading">Before you submit</h2>
-            <span className={`px-2.5 py-1 rounded-full text-label-sm ${attention ? "bg-error-container text-status-error" : "bg-success-container text-status-success"}`}>{attention ? `${attention} ${attention === 1 ? "item needs" : "items need"} attention` : "All 6 steps complete"}</span>
+            <span className={`px-2.5 py-1 rounded-full text-label-sm ${attention ? "bg-error-container text-status-error" : "bg-success-container text-status-success"}`}>{attention ? `${attention} ${attention === 1 ? "item needs" : "items need"} attention` : "All 7 steps complete"}</span>
           </div>
           <ul className="space-y-1">
             {results.map((r) => {

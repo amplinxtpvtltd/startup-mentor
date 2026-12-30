@@ -1,10 +1,9 @@
 /**
- * Mentor onboarding (Mentor PRD M-06 to M-15): six steps a new mentor completes before AmpliNxt approves them.
+ * Mentor onboarding (Mentor PRD M-06 to M-15): seven steps a new mentor completes before AmpliNxt approves them.
  *
- *   1 Personal · 2 Professional · 3 Expertise · 4 Download · 5 Sign · 6 Upload & submit
+ *   1 Personal · 2 Professional · 3 Expertise · 4 Engagement · 5 Download · 6 Sign · 7 Upload & submit
  *
- * Download (4) and Sign (5) share one page; the file names keep their old numbers because an Engagement
- * step was removed on 10 Dec 2026 (engagement is now set in the Profile).
+ * Download (5) and Sign (6) share one page (/step-5); Upload & submit is /step-7.
  *
  * Safe for the browser: types, helpers and what the buttons call. The page data is loaded on the server in
  * `onboarding.data.ts`. Drafts are kept in the database, never in browser storage.
@@ -14,14 +13,12 @@ import { createClient } from "@/lib/supabase/client";
 import { uploadPrivateFile } from "@/lib/supabase/upload";
 import { DEFAULT_COUNTRY_CODE } from "@/lib/validation";
 
-export const ONBOARDING_STEPS = ["Personal", "Professional", "Expertise", "Download", "Sign", "Upload & submit"] as const;
+export const ONBOARDING_STEPS = ["Personal", "Professional", "Expertise", "Engagement", "Download", "Sign", "Upload & submit"] as const;
 export const ONBOARDING_STEP_COUNT = ONBOARDING_STEPS.length;
 
-/** The page of a step. Step 4 and 5 share a page; step 5 jumps to its "Sign" card. */
+/** The page of a step. Steps 5 and 6 share a page; step 6 jumps to its "Sign" card. */
 export function onboardingStepHref(step: number): string {
-  if (step === 4) return mentorRoutes.onboardingStep(5);
-  if (step === 5) return `${mentorRoutes.onboardingStep(5)}#sign`;
-  if (step === 6) return mentorRoutes.onboardingStep(7);
+  if (step === 6) return `${mentorRoutes.onboardingStep(5)}#sign`;
   return mentorRoutes.onboardingStep(step);
 }
 
@@ -49,10 +46,21 @@ export interface MentorStep3Draft {
   stages: string[];
 }
 
-/** Empty starting values of steps 1 to 3 (used until the server sends a saved draft). */
+/** Step 4: how the mentor wants to mentor, and on which days. */
+export interface MentorStep4Draft {
+  /** "pro-bono", "paid" or "equity". */
+  model: string;
+  /** Fee or equity note; empty for Pro bono. */
+  note: string;
+  /** "mon" to "sun". */
+  days: string[];
+}
+
+/** Empty starting values of steps 1 to 4 (used until the server sends a saved draft). */
 export const EMPTY_STEP1: MentorStep1Draft = { fullName: "", city: "", state: "", linkedin: "", phoneCountry: DEFAULT_COUNTRY_CODE, phone: "" };
 export const EMPTY_STEP2: MentorStep2Draft = { designation: "", organisation: "", experience: "", bio: "" };
 export const EMPTY_STEP3: MentorStep3Draft = { domains: [], otherDomains: [], skills: [], stages: [] };
+export const EMPTY_STEP4: MentorStep4Draft = { model: "pro-bono", note: "", days: [] };
 
 /** The signed-in account's details from signup (shown read-only). */
 export interface OnboardingAccount {
@@ -72,7 +80,7 @@ export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/png", "image/jpeg"];
 
 /** The steps whose answers are saved as a draft. (The signed copies of step 7 are files, saved when they are picked.) */
-export type DraftKey = "step1" | "step2" | "step3" | "step5";
+export type DraftKey = "step1" | "step2" | "step3" | "step4" | "step5";
 
 /**
  * The drafts saved since this page was loaded. The browser's Back button can show an earlier copy of a step, with the
@@ -117,25 +125,26 @@ export async function getAgreementDownloadUrl(doc: AgreementId): Promise<string>
   return link.signedUrl;
 }
 
-/** A signed copy uploaded in step 7: only the name and size are shown (the file is in private storage). */
+/** A signed copy uploaded in the last step (/step-7): only the name and size are shown (the file is in private storage). */
 export interface SignedCopy {
   name: string;
   size: number;
 }
 export type MentorStep7Draft = { nda: SignedCopy | null; moa: SignedCopy | null };
 
-/** Steps 4 and 5: which agreements were downloaded and whether the mentor confirmed signing. */
+/** Steps 5 and 6: which agreements were downloaded and whether the mentor confirmed signing. */
 export interface MentorStep5Draft {
   downloaded: { nda: boolean; moa: boolean };
   signed: boolean;
 }
 export const EMPTY_STEP5: MentorStep5Draft = { downloaded: { nda: false, moa: false }, signed: false };
 
-/** What the mentor saved in the earlier steps, for the review page (step 7). Every value comes from the server. */
+/** What the mentor saved in the earlier steps, for the review page (/step-7). Every value comes from the server. */
 export interface OnboardingAnswers {
   step1: MentorStep1Draft;
   step2: MentorStep2Draft;
   step3: MentorStep3Draft;
+  step4: MentorStep4Draft;
   step5: MentorStep5Draft;
   step7: MentorStep7Draft;
 }
@@ -182,7 +191,10 @@ const SUBMIT_PROBLEMS: Record<string, string> = {
   name_missing: "Enter your full name in step 1.",
   phone_missing: "Enter a valid phone number in step 1.",
   domain_missing: "Choose at least 1 domain in step 3.",
-  not_signed: "Confirm in step 5 that you have signed both documents.",
+  engagement_missing: "Choose how you want to mentor in step 4.",
+  note_missing: "Add a short note about your fee or equity in step 4.",
+  days_missing: "Choose at least 1 available day in step 4.",
+  not_signed: "Confirm in step 6 that you have signed both documents.",
   missing_documents: "Upload both signed documents again.",
   not_editable: "Your onboarding was already sent. Refresh the page to see its status.",
 };
@@ -197,6 +209,6 @@ export async function submitOnboarding(): Promise<string | null> {
   const problem = SUBMIT_PROBLEMS[error.message];
   if (problem) return problem;
   // 23514: an answer breaks a rule of the profile table (too short, too long, not in the list).
-  if (error.code === "23514") return "One of your answers is too short or too long. Check steps 1 to 3.";
+  if (error.code === "23514") return "One of your answers is too short or too long. Check steps 1 to 4.";
   throw error;
 }

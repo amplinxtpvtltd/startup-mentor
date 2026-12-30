@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { toMs } from "@/lib/supabase/values";
 import type { ApprovalData, ApprovalState, ChangeItem } from "./approval";
 import { getMentorAccount, type MentorStatus } from "./guard";
-import { onboardingStepHref } from "./onboarding";
+import { ONBOARDING_STEP_COUNT, onboardingStepHref } from "./onboarding";
 import { getOnboardingAnswers } from "./onboarding.data";
 
 const STATES: Partial<Record<MentorStatus, ApprovalState>> = { pending_approval: "pending", changes_requested: "changes", not_approved: "rejected", active: "approved" };
@@ -30,10 +30,12 @@ export async function getApprovalStatus(): Promise<ApprovalData> {
 
   const items = (mentor.data.change_items as StoredItem[]).map((entry): ChangeItem => {
     const reason = rejected.data.find((d) => d.doc_type === entry.doc)?.reject_reason;
+    // A signed document is always fixed on the last step (Upload & submit). The database stores the old number 6.
+    const step = entry.doc ? ONBOARDING_STEP_COUNT : entry.step;
     return {
       text: entry.doc ? `${entry.item}: upload it again${reason ? `. ${reason}` : ""}` : entry.item,
-      step: entry.step,
-      href: onboardingStepHref(entry.step),
+      step,
+      href: onboardingStepHref(step),
       clearDoc: entry.doc ?? undefined,
     };
   });

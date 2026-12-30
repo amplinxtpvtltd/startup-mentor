@@ -7,16 +7,13 @@ import { getMentorAccount } from "./guard";
 import { formatPhone } from "./onboarding.data";
 import type { PendingChanges, ProfileData } from "./profile";
 
-/** "17:00:00" from the database becomes "17:00" (what a time box needs). */
-const clock = (value: string | null) => (value ?? "").slice(0, 5);
-
 export async function getMentorProfile(): Promise<ProfileData> {
   const { userId, profile } = await getMentorAccount();
   const supabase = await createClient();
   const [mentor, waiting, signup] = await Promise.all([
     supabase
       .from("mentors")
-      .select("city, state, linkedin, designation, organisation, experience, bio, domains, other_domains, skills, stages, engagement_model, engagement_note, hours_per_month, capacity, available_days, available_from, available_to")
+      .select("city, state, linkedin, designation, organisation, experience, bio, domains, other_domains, skills, stages, engagement_model, engagement_note, available_days")
       .eq("profile_id", userId)
       .single(),
     supabase.from("requests").select("payload, created_at").eq("type", "profile_change").eq("status", "pending"),
@@ -53,11 +50,7 @@ export async function getMentorProfile(): Promise<ProfileData> {
       stages: m.stages,
       model: m.engagement_model,
       note: m.engagement_note ?? "",
-      hours: m.hours_per_month,
-      startups: m.capacity,
       days: m.available_days,
-      from: clock(m.available_from),
-      to: clock(m.available_to),
     },
     contact: {
       email: profile.email,

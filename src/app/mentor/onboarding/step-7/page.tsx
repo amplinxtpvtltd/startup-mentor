@@ -5,7 +5,7 @@ import { getOnboardingAccount, getOnboardingAnswers } from "@/lib/mentor/onboard
 
 export const metadata: Metadata = { title: "Onboarding — Upload & submit" };
 
-/** Onboarding step 6 of 6: upload the signed copies and submit (/mentor/onboarding/step-7, Mentor PRD M-14). */
+/** Onboarding step 7 of 7: upload the signed copies and submit (/mentor/onboarding/step-7, Mentor PRD M-14). */
 export default async function MentorOnboardingStep7() {
   await requireWizard();
   const [account, answers] = await Promise.all([getOnboardingAccount(), getOnboardingAnswers()]);

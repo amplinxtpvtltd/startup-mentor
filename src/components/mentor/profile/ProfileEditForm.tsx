@@ -43,11 +43,7 @@ interface Values {
   stages: string[];
   model: string;
   note: string;
-  hours: string;
-  startups: string;
   days: string[];
-  from: string;
-  to: string;
 }
 
 /** The form's starting values. Approval fields show the requested value while a request is waiting, so the mentor sees what they asked for. */
@@ -66,17 +62,11 @@ function valuesFrom(profile: MentorProfile, pending: PendingChanges): Values {
     stages: profile.stages,
     model: pending.model ? pending.model.to : profile.model,
     note: pending.model ? pending.model.toNote : (profile.note ?? ""),
-    hours: profile.hours === null ? "" : String(profile.hours),
-    startups: String(profile.startups),
     days: profile.days,
-    from: profile.from,
-    to: profile.to,
   };
 }
 
-const toNumber = (text: string) => (text.trim() === "" ? null : Number(text));
-
-/** What would be saved: trimmed text and real numbers. The Save button turns on when this differs from the loaded values. */
+/** What would be saved: trimmed text. The Save button turns on when this differs from the loaded values. */
 function draftFrom(v: Values): ProfileDraft {
   return {
     fullName: v.fullName.trim(),
@@ -92,11 +82,7 @@ function draftFrom(v: Values): ProfileDraft {
     stages: v.stages,
     model: v.model,
     note: modelOf(v.model).note ? v.note.trim() : "",
-    hours: toNumber(v.hours),
-    startups: toNumber(v.startups),
     days: v.days,
-    from: v.from,
-    to: v.to,
   };
 }
 
@@ -113,10 +99,7 @@ const FOCUS_ID: Record<FieldKey, string> = {
   domains: "g-domains",
   skills: "skill-input",
   note: "f-note",
-  hours: "f-hours",
-  startups: "f-startups",
   days: "g-days",
-  time: "f-to",
 };
 
 type Errors = Partial<Record<FieldKey, string>>;
@@ -272,11 +255,6 @@ export function ProfileEditForm({
     setSaving(true);
     try {
       const result = await saveMentorProfile(draft, profile, pending);
-      if (result.status === "capacity_below_current") {
-        setErrors({ startups: "You mentor more startups than that right now." });
-        requestAnimationFrame(() => document.getElementById(FOCUS_ID.startups)?.focus());
-        return;
-      }
       onSaved(result.profile, result.pending);
       setBaseline(JSON.stringify(draftFrom(values)));
       router.refresh(); // the name in the menu comes from the server
@@ -569,30 +547,6 @@ export function ProfileEditForm({
                 )}
               </div>
             )}
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="f-hours" className="block text-label-md text-on-surface mb-1.5">
-                  Hours / month <span className="text-status-error" aria-hidden="true">*</span>
-                </label>
-                <input id="f-hours" type="number" inputMode="numeric" min={1} max={40} step={1} className="mfield" aria-describedby="e-hours" aria-invalid={err("hours") ? true : undefined} value={values.hours} onChange={(e) => set("hours", e.target.value, "hours")} />
-              </div>
-              <div>
-                <label htmlFor="f-startups" className="block text-label-md text-on-surface mb-1.5">
-                  Max startups <span className="text-status-error" aria-hidden="true">*</span>
-                </label>
-                <input id="f-startups" type="number" inputMode="numeric" min={1} max={10} step={1} className="mfield" aria-describedby="e-startups" aria-invalid={err("startups") ? true : undefined} value={values.startups} onChange={(e) => set("startups", e.target.value, "startups")} />
-              </div>
-            </div>
-            {err("hours") && (
-              <p id="e-hours" className="mt-1 text-body-sm text-status-error">
-                {err("hours")}
-              </p>
-            )}
-            {err("startups") && (
-              <p id="e-startups" className="mt-1 text-body-sm text-status-error">
-                {err("startups")}
-              </p>
-            )}
             <div id="g-days" tabIndex={-1} className="mt-4 outline-hidden" aria-describedby="e-days">
               <p className="text-label-md text-on-surface mb-2">
                 Available days <span className="text-status-error" aria-hidden="true">*</span>
@@ -608,21 +562,6 @@ export function ProfileEditForm({
                 </p>
               )}
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="f-from" className="block text-label-md text-on-surface mb-1.5">From (IST)</label>
-                <input id="f-from" type="time" className="mfield" aria-describedby="e-time" aria-invalid={err("time") ? true : undefined} value={values.from} onChange={(e) => set("from", e.target.value, "time")} />
-              </div>
-              <div>
-                <label htmlFor="f-to" className="block text-label-md text-on-surface mb-1.5">To (IST)</label>
-                <input id="f-to" type="time" className="mfield" aria-describedby="e-time" aria-invalid={err("time") ? true : undefined} value={values.to} onChange={(e) => set("to", e.target.value, "time")} />
-              </div>
-            </div>
-            {err("time") && (
-              <p id="e-time" className="mt-1 text-body-sm text-status-error">
-                {err("time")}
-              </p>
-            )}
           </fieldset>
 
           <p className="px-4 py-3 rounded-lg bg-surface-container-low text-body-sm text-on-surface-variant flex items-start gap-2">

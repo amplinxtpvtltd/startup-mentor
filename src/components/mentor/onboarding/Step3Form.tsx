@@ -143,7 +143,7 @@ function Step3Editor({ serverDraft }: { serverDraft: MentorStep3Draft | null }) 
   /** All answers are fine: save them, then open step 4. When saving fails the mentor stays here and sees the warning. */
   async function goNext(latest: MentorStep3Draft) {
     setLeaving(true);
-    if (await saveNow(latest)) router.push(mentorRoutes.onboardingStep(5));
+    if (await saveNow(latest)) router.push(mentorRoutes.onboardingStep(4));
     else setLeaving(false);
   }
 

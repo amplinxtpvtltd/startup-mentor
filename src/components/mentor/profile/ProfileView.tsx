@@ -1,5 +1,5 @@
 import { Icon } from "@/components/ui/Icon";
-import { DAYS, DOMAINS, EXPERIENCE, isLinkedIn, modelOf, STAGES, to12Hour, type MentorProfile } from "@/lib/mentor/profile";
+import { DAYS, DOMAINS, EXPERIENCE, isLinkedIn, modelOf, STAGES, type MentorProfile } from "@/lib/mentor/profile";
 
 /** "Anil Mehta" becomes "AM". */
 function initialsOf(name: string): string {
@@ -30,11 +30,8 @@ function Chips({ items, className }: { items: string[]; className: string }) {
 export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdit?: () => void }) {
   const model = modelOf(profile.model);
   const days = DAYS.filter((d) => profile.days.includes(d.id)).map((d) => d.label);
-  // Onboarding does not ask for the availability, so a new mentor has none until the Edit tab is saved once.
-  const availability =
-    profile.hours && days.length && profile.from && profile.to
-      ? `Available ${profile.hours} hrs/month · ${days.join(", ")}, ${to12Hour(profile.from)}–${to12Hour(profile.to)} IST`
-      : "Availability not set yet";
+  // A mentor added by AmpliNxt has no days until the Edit tab is saved once.
+  const availability = days.length ? `Available ${days.join(", ")}` : "Availability not set yet";
   // The LinkedIn link opens in a new tab. Only an https linkedin.com link is ever drawn as a link.
   const linkedin = profile.linkedin && isLinkedIn(profile.linkedin) ? profile.linkedin : "";
 
@@ -108,7 +105,7 @@ export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdi
           </div>
         </article>
 
-        {/* Side cards: preferred stages and capacity */}
+        {/* Side card: preferred stages */}
         <aside className="lg:col-span-4 flex flex-col gap-5">
           <section className="bg-surface-card rounded-xl shadow-sm p-5">
             <h3 className="text-label-sm uppercase tracking-wider text-text-caption flex items-center justify-between">
@@ -123,19 +120,6 @@ export function ProfileView({ profile, onEdit }: { profile: MentorProfile; onEdi
               ))}
               {profile.stages.length === 0 && <li className="text-body-sm text-text-caption">Open to any stage</li>}
             </ul>
-          </section>
-          <section className="bg-surface-container-low rounded-xl p-5">
-            <h3 className="text-label-sm uppercase tracking-wider text-text-caption">Capacity</h3>
-            <dl className="mt-3 grid grid-cols-2 gap-3">
-              <div className="bg-surface-card rounded-lg p-3">
-                <dt className="text-body-sm text-text-caption">Hours per month</dt>
-                <dd className="text-headline-sm text-text-heading">{profile.hours ?? "Not set"}</dd>
-              </div>
-              <div className="bg-surface-card rounded-lg p-3">
-                <dt className="text-body-sm text-text-caption">Startups at once</dt>
-                <dd className="text-headline-sm text-text-heading">{profile.startups}</dd>
-              </div>
-            </dl>
           </section>
         </aside>
       </div>

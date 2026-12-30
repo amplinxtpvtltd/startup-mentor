@@ -56,13 +56,7 @@ export interface MentorProfile {
   stages: string[];
   model: string;
   note: string;
-  /** Null until the mentor fills in Engagement for the first time. */
-  hours: number | null;
-  startups: number;
   days: string[];
-  /** "17:00" (IST), or "" when not set yet. */
-  from: string;
-  to: string;
 }
 
 /** Changes waiting for AmpliNxt. Each one is absent when nothing is waiting. */
@@ -92,14 +86,11 @@ export interface ProfileData {
   pending: PendingChanges;
 }
 
-/** What the edit form hands over on Save (numbers still unchecked until validated). */
-export interface ProfileDraft extends Omit<MentorProfile, "hours" | "startups" | "otherDomains"> {
-  hours: number | null;
-  startups: number | null;
-}
+/** What the edit form hands over on Save (still unchecked until validated). */
+export type ProfileDraft = Omit<MentorProfile, "otherDomains">;
 
 /** What a save did: the profile now live, the changes waiting, and the ones just sent for approval. */
-export type SaveResult = { status: "saved"; profile: MentorProfile; pending: PendingChanges; asked: Array<keyof PendingChanges> } | { status: "capacity_below_current" };
+export type SaveResult = { status: "saved"; profile: MentorProfile; pending: PendingChanges; asked: Array<keyof PendingChanges> };
 
 /** The names of the approval fields as people read them. */
 export const PENDING_NAMES: Record<keyof PendingChanges, string> = { organisation: "organisation", model: "engagement model" };
@@ -109,7 +100,6 @@ export async function saveMentorProfile(draft: ProfileDraft, current: MentorProf
   // The database stores LinkedIn addresses with a small-letter host name.
   const linkedin = draft.linkedin ? new URL(draft.linkedin).href : "";
   const { data, error } = await createClient().rpc("save_mentor_profile", { p_profile: { ...draft, linkedin } });
-  if (error?.message === "capacity_below_current") return { status: "capacity_below_current" };
   if (error) throw error;
   const asked = (data ?? []) as Array<keyof PendingChanges>;
 
@@ -124,7 +114,7 @@ export async function saveMentorProfile(draft: ProfileDraft, current: MentorProf
   }
   const { organisation: _organisation, model: _model, note: _note, ...live } = draft;
   void [_organisation, _model, _note]; // these three only change after AmpliNxt approves
-  return { status: "saved", asked, pending: next, profile: { ...current, ...live, linkedin, startups: draft.startups ?? current.startups } };
+  return { status: "saved", asked, pending: next, profile: { ...current, ...live, linkedin } };
 }
 
 /** Takes back a change that is waiting for AmpliNxt. */
@@ -141,10 +131,10 @@ export async function cancelPendingChange(key: keyof PendingChanges, pending: Pe
 // ---------------------------------------------------------------------------
 
 /** The fields that can show an error. */
-export type FieldKey = "name" | "city" | "state" | "linkedin" | "org" | "designation" | "experience" | "bio" | "domains" | "skills" | "note" | "hours" | "startups" | "days" | "time";
+export type FieldKey = "name" | "city" | "state" | "linkedin" | "org" | "designation" | "experience" | "bio" | "domains" | "skills" | "note" | "days";
 
 /** Page order, so the first failing field is the one that gets focus. */
-export const FIELD_ORDER: FieldKey[] = ["name", "city", "state", "linkedin", "org", "designation", "experience", "bio", "domains", "skills", "note", "hours", "startups", "days", "time"];
+export const FIELD_ORDER: FieldKey[] = ["name", "city", "state", "linkedin", "org", "designation", "experience", "bio", "domains", "skills", "note", "days"];
 
 /** An https link on linkedin.com (or a sub-domain such as in.linkedin.com). */
 export function isLinkedIn(value: string): boolean {
@@ -174,20 +164,8 @@ export function validateProfile(d: ProfileDraft, hasOtherDomains: boolean): Part
   if (d.skills.length < SKILL_MIN) errors.skills = `Add at least ${SKILL_MIN} skills (${d.skills.length} now).`;
   const model = modelOf(d.model);
   if (model.note && !d.note) errors.note = model.error;
-  if (d.hours === null || !Number.isInteger(d.hours) || d.hours < 1 || d.hours > 40) errors.hours = "Enter between 1 and 40 hours.";
-  if (d.startups === null || !Number.isInteger(d.startups) || d.startups < 1 || d.startups > 10) errors.startups = "Enter between 1 and 10 startups.";
   if (!d.days.length) errors.days = "Choose at least 1 day.";
-  if (!d.from || !d.to || d.to <= d.from) errors.time = "End time must be after the start time.";
   return errors;
-}
-
-/** "17:00" becomes "5 PM", "17:30" becomes "5:30 PM". */
-export function to12Hour(time: string): string {
-  const match = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!match) return "";
-  const hour = Number(match[1]);
-  const suffix = hour >= 12 ? "PM" : "AM";
-  return `${hour % 12 || 12}${match[2] === "00" ? "" : `:${match[2]}`} ${suffix}`;
 }
 
 /** 0 to 4: one point for each password rule met (length 8+, uppercase, number, symbol). */

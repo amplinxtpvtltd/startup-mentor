@@ -11,8 +11,8 @@ import { Icon } from "@/components/ui/Icon";
 import { clearSignedCopy, type ApprovalData, type ApprovalState } from "@/lib/mentor/approval";
 import { MENTOR_SUPPORT_EMAIL } from "@/lib/mentor/config";
 import { formatDateGb } from "@/lib/mentor/format";
-import { ONBOARDING_STEP_COUNT, type MentorStep1Draft, type MentorStep2Draft, type MentorStep3Draft, type MentorStep7Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
-import { DOMAINS, EXPERIENCE, STAGES } from "@/lib/mentor/profile";
+import { ONBOARDING_STEP_COUNT, type MentorStep1Draft, type MentorStep2Draft, type MentorStep3Draft, type MentorStep4Draft, type MentorStep7Draft, type OnboardingAccount } from "@/lib/mentor/onboarding";
+import { DAYS, DOMAINS, EXPERIENCE, modelOf, STAGES } from "@/lib/mentor/profile";
 import { mentorRoutes } from "@/lib/portal/routes";
 
 /** How each state looks: card colours, icon, badge and header pill. */
@@ -313,8 +313,8 @@ const Line = ({ k, v }: { k: string; v?: string }) => (
 );
 
 
-/** What the mentor submitted: personal, professional, expertise and signed documents (a centred card, or a bottom sheet on phones). */
-function ProfileSheet({ open, onClose, answers, account, fullName, initials }: { open: boolean; onClose: () => void; answers: { step1: MentorStep1Draft; step2: MentorStep2Draft; step3: MentorStep3Draft; step7: MentorStep7Draft }; account: OnboardingAccount; fullName: string; initials: string }) {
+/** What the mentor submitted: personal, professional, expertise, engagement and signed documents (a centred card, or a bottom sheet on phones). */
+function ProfileSheet({ open, onClose, answers, account, fullName, initials }: { open: boolean; onClose: () => void; answers: { step1: MentorStep1Draft; step2: MentorStep2Draft; step3: MentorStep3Draft; step4: MentorStep4Draft; step7: MentorStep7Draft }; account: OnboardingAccount; fullName: string; initials: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -328,7 +328,7 @@ function ProfileSheet({ open, onClose, answers, account, fullName, initials }: {
     return () => document.body.classList.remove("overflow-hidden");
   }, [open]);
 
-  const { step1: s1, step2: s2, step3: s3, step7: s7 } = answers;
+  const { step1: s1, step2: s2, step3: s3, step4: s4, step7: s7 } = answers;
   const domains = [...s3.domains.filter((d) => d !== "other").map((d) => (DOMAINS as Record<string, string>)[d] ?? d), ...(s3.domains.includes("other") ? s3.otherDomains : [])];
 
   return (
@@ -380,6 +380,11 @@ function ProfileSheet({ open, onClose, answers, account, fullName, initials }: {
               </div>
               <Line k="Skills" v={s3.skills.join(", ")} />
               <Line k="Stages" v={s3.stages.map((x) => (STAGES as Record<string, string>)[x] ?? x).join(", ")} />
+            </Section>
+            <Section title="Engagement">
+              <Line k="Model" v={modelOf(s4.model).label} />
+              {modelOf(s4.model).note && <Line k="Note" v={s4.note} />}
+              <Line k="Days" v={DAYS.filter((d) => s4.days.includes(d.id)).map((d) => d.label).join(", ")} />
             </Section>
             <Section title="Signed documents">
               <Line k="NDA" v={s7.nda ? s7.nda.name : "Not uploaded"} />

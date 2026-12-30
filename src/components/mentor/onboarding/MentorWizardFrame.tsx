@@ -18,9 +18,9 @@ function savedAgo(savedAt: number, now: number): string {
 }
 
 /**
- * The 6-step progress marker (Mentor PRD M-06 to M-14). Done steps and the current step are links (steps can
+ * The 7-step progress marker (Mentor PRD M-06 to M-14). Done steps and the current step are links (steps can
  * be revisited); later steps are not clickable. Steps in `errorSteps` show red.
- * Phones: "Step 1 of 6 · Personal" and a progress line. Tablet: numbered circles, only the current one has its label.
+ * Phones: "Step 1 of 7 · Personal" and a progress line. Tablet: numbered circles, only the current one has its label.
  * Desktop: every label is shown.
  */
 export function MentorStepper({ current, errorSteps = [] }: { current: number; errorSteps?: number[] }) {

@@ -5,7 +5,7 @@
  * goes straight to the dashboard and never sees this page. The browser never decides the status.
  * This file is safe for the browser; the page data is loaded on the server in `approval.data.ts`.
  */
-import type { MentorStep1Draft, MentorStep2Draft, MentorStep3Draft, MentorStep7Draft } from "@/lib/mentor/onboarding";
+import type { MentorStep1Draft, MentorStep2Draft, MentorStep3Draft, MentorStep4Draft, MentorStep7Draft } from "@/lib/mentor/onboarding";
 import { createClient } from "@/lib/supabase/client";
 
 export type ApprovalState = "pending" | "changes" | "rejected" | "approved";
@@ -30,10 +30,10 @@ export interface ApprovalData {
   items: ChangeItem[];
   rejectReason: string;
   /** What the mentor sent in onboarding (read-only "View my profile" sheet), from the server. */
-  answers: { step1: MentorStep1Draft; step2: MentorStep2Draft; step3: MentorStep3Draft; step7: MentorStep7Draft };
+  answers: { step1: MentorStep1Draft; step2: MentorStep2Draft; step3: MentorStep3Draft; step4: MentorStep4Draft; step7: MentorStep7Draft };
 }
 
-/** Removes the rejected signed document, so Step 6 opens with an empty uploader. Does nothing when it is already gone. */
+/** Removes the rejected signed document, so Step 7 opens with an empty uploader. Does nothing when it is already gone. */
 export async function clearSignedCopy(doc: "nda" | "moa"): Promise<void> {
   const supabase = createClient();
   const { data, error } = await supabase.from("mentor_documents").select("storage_path").eq("doc_type", doc).eq("status", "rejected").maybeSingle();

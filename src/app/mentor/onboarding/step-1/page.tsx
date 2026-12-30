@@ -5,7 +5,7 @@ import { getMentorPhotoUrl, getOnboardingAccount, getOnboardingAnswers } from "@
 
 export const metadata: Metadata = { title: "Onboarding — Personal details" };
 
-/** Onboarding step 1 of 6: Personal details (/mentor/onboarding/step-1, Mentor PRD M-09). */
+/** Onboarding step 1 of 7: Personal details (/mentor/onboarding/step-1, Mentor PRD M-09). */
 export default async function MentorOnboardingStep1() {
   await requireWizard();
   const [account, answers, photoUrl] = await Promise.all([getOnboardingAccount(), getOnboardingAnswers(), getMentorPhotoUrl()]);

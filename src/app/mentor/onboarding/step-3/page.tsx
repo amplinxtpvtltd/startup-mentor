@@ -5,7 +5,7 @@ import { getOnboardingAnswers } from "@/lib/mentor/onboarding.data";
 
 export const metadata: Metadata = { title: "Onboarding — Expertise" };
 
-/** Onboarding step 3 of 6: Expertise (/mentor/onboarding/step-3, Mentor PRD M-11). */
+/** Onboarding step 3 of 7: Expertise (/mentor/onboarding/step-3, Mentor PRD M-11). */
 export default async function MentorOnboardingStep3() {
   await requireWizard();
   const answers = await getOnboardingAnswers();

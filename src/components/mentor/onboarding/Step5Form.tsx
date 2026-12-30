@@ -25,7 +25,7 @@ export function Step5Form({ serverDraft, templates }: { serverDraft: MentorStep5
   const mounted = useMounted();
   if (!mounted) {
     return (
-      <MentorWizardFrame step={4} title={TITLE} mobileTitle="NDA & MoA" subtitle={SUBTITLE} saving={false} savedAt={null} bare backHref={mentorRoutes.onboardingStep(3)} onNext={() => undefined}>
+      <MentorWizardFrame step={5} title={TITLE} mobileTitle="NDA & MoA" subtitle={SUBTITLE} saving={false} savedAt={null} bare backHref={mentorRoutes.onboardingStep(4)} onNext={() => undefined}>
         <div className="h-96" aria-hidden="true" />
       </MentorWizardFrame>
     );
@@ -46,9 +46,9 @@ function Step5Editor({ serverDraft, templates }: { serverDraft: MentorStep5Draft
   const allDownloaded = DOCS.every((d) => draft.downloaded[d.id]);
   const downloadedCount = DOCS.filter((d) => draft.downloaded[d.id]).length;
   const errorCount = Number(errors.download) + Number(errors.signed);
-  // Step 4 is current until both documents are downloaded, then step 5 (Sign). Errors mark the step they belong to.
-  const current = allDownloaded ? 5 : 4;
-  const errorSteps = [errors.download ? 4 : 0, errors.signed ? 5 : 0].filter(Boolean);
+  // Step 5 is current until both documents are downloaded, then step 6 (Sign). Errors mark the step they belong to.
+  const current = allDownloaded ? 6 : 5;
+  const errorSteps = [errors.download ? 5 : 0, errors.signed ? 6 : 0].filter(Boolean);
 
   /**
    * Download: shows "Downloading…", asks the server for a short-lived signed link, saves the file and marks the row downloaded.
@@ -93,13 +93,13 @@ function Step5Editor({ serverDraft, templates }: { serverDraft: MentorStep5Draft
   }
 
   return (
-    <MentorWizardFrame step={current} title={TITLE} mobileTitle="NDA & MoA" subtitle={SUBTITLE} saving={saving} savedAt={savedAt} failed={failed} saveNow={saveNow} nextBusy={leaving} errorCount={errorCount} errorSteps={errorSteps} bare backHref={mentorRoutes.onboardingStep(3)} onNext={handleNext}>
-      {/* Step 4: Download your documents */}
+    <MentorWizardFrame step={current} title={TITLE} mobileTitle="NDA & MoA" subtitle={SUBTITLE} saving={saving} savedAt={savedAt} failed={failed} saveNow={saveNow} nextBusy={leaving} errorCount={errorCount} errorSteps={errorSteps} bare backHref={mentorRoutes.onboardingStep(4)} onNext={handleNext}>
+      {/* Step 5: Download your documents */}
       <section ref={downloadCard} id="download" className="relative bg-surface-card rounded-xl shadow-sm p-5 sm:p-6 overflow-hidden scroll-mt-40" aria-labelledby="download-title">
         <div className="absolute top-0 inset-x-0 h-1 bg-linear-to-r from-gradient-start to-gradient-end" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3 mb-1">
           <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-lg bg-surface-container-low text-primary-container text-label-md flex items-center justify-center" aria-hidden="true">4</span>
+            <span className="w-7 h-7 rounded-lg bg-surface-container-low text-primary-container text-label-md flex items-center justify-center" aria-hidden="true">5</span>
             <h2 id="download-title" className="text-title text-text-heading">Download your documents</h2>
           </div>
           <span className={`text-body-sm font-semibold ${downloadedCount === DOCS.length ? "text-status-success" : "text-text-caption"}`} aria-live="polite">{`${downloadedCount} of ${DOCS.length} downloaded`}</span>
@@ -173,10 +173,10 @@ function Step5Editor({ serverDraft, templates }: { serverDraft: MentorStep5Draft
         )}
       </section>
 
-      {/* Step 5: Sign the documents (on paper; no e-signing in v1) */}
+      {/* Step 6: Sign the documents (on paper; no e-signing in v1) */}
       <section id="sign" className="bg-surface-card rounded-xl shadow-sm p-5 sm:p-6 scroll-mt-40" aria-labelledby="sign-title">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="w-7 h-7 rounded-lg bg-primary-container text-on-primary text-label-md flex items-center justify-center" aria-hidden="true">5</span>
+          <span className="w-7 h-7 rounded-lg bg-primary-container text-on-primary text-label-md flex items-center justify-center" aria-hidden="true">6</span>
           <h2 id="sign-title" className="text-title text-text-heading">Sign the documents</h2>
         </div>
         <ol className="space-y-3 mb-5">
