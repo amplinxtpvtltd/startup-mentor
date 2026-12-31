@@ -289,14 +289,12 @@ button:has(> .m-tick) {
 }
 /* Phones without free space under the form: no drawing. */
 @media (max-width: 639px) and (max-height: 759px) {
-  .site-auth,
-  .site-pause {
+  .site-auth {
     display: none;
   }
 }
 @media print {
-  .site-scene,
-  .site-pause {
+  .site-scene {
     display: none;
   }
 }
@@ -331,29 +329,6 @@ button:has(> .m-tick) {
   stroke-width: 2.5;
   fill: rgba(61, 194, 171, 0.1);
 }
-/* Pause button of the login scene (it never stops by itself, so people must be able to stop it). */
-.site-pause {
-  position: fixed;
-  right: 8px;
-  bottom: 6px;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-caption);
-}
-.site-pause:hover {
-  background: var(--color-surface-container);
-  color: var(--color-primary-container);
-}
-@media (max-width: 639px) {
-  .site-pause {
-    bottom: 48px;
-  }
-}
-
 /* Phones: the small building at the end of the wizard's progress line, one floor per finished step. */
 .mini-tower {
   position: absolute;
@@ -514,7 +489,6 @@ button:has(> .m-tick) {
   .site-now { stroke-dasharray: none; animation: m-blink 1.6s ease-in-out 1.2s 4; }
   .site-blink { animation: site-blink 9s ease-in-out var(--w, 0s) infinite; }
   .site-cloud { animation: site-drift 70s linear var(--w, 0s) infinite; }
-  .site-paused * { animation-play-state: paused !important; }
   .mini-tower rect:last-of-type { animation: m-drop 0.5s var(--m-ease) 0.35s backwards; }
 }
 

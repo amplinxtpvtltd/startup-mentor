@@ -1,28 +1,20 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Icon } from "@/components/ui/Icon";
-import { readStored, writeStored } from "@/lib/storage";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { drawSite, type SiteHandle } from "./siteDrawing";
 
 /**
  * The building-site drawing (cranes building towers) in its different places. It is decoration only:
  * hidden from screen readers, it never takes clicks, and people who ask for less motion see a finished, still picture.
  *
- *   <AuthScene />    behind login, signup and system pages. Runs all the time, so it has a pause button.
+ *   <AuthScene />    behind login, signup and system pages. Plays all the time, without any control on the page.
  *   <WizardScene />  behind a wizard: one floor per finished step.
  *   <SmallScene />   next to a dashboard greeting ("strip") or at the end of a portal page ("foot"). Builds once, then rests.
  */
 
-/** Remembers in this browser that the person paused the login background. */
-const PAUSE_KEY = "background.paused";
-
 /** `longPage`: the form fills a phone screen (signup), so phones get no drawing behind its text. */
 export function AuthScene({ longPage = false }: { longPage?: boolean }) {
   const svg = useRef<SVGSVGElement>(null);
-  const handle = useRef<SiteHandle | null>(null);
-  // null until the browser has read the saved choice, so the server and the first browser render are the same.
-  const [paused, setPaused] = useState<boolean | null>(null);
 
   useEffect(() => {
     const element = svg.current;
@@ -36,36 +28,16 @@ export function AuthScene({ longPage = false }: { longPage?: boolean }) {
     fit();
     phone.addEventListener("change", fit);
     const drawing = drawSite(element, "auth");
-    handle.current = drawing;
-    const saved = readStored<unknown>(PAUSE_KEY, false) === true;
-    drawing.setPaused(saved);
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!still) setPaused(saved); // eslint-disable-line react-hooks/set-state-in-effect -- the saved choice exists only in the browser
     return () => {
       phone.removeEventListener("change", fit);
       drawing.destroy();
     };
   }, []);
 
-  function toggle() {
-    const next = !paused;
-    setPaused(next);
-    handle.current?.setPaused(next);
-    writeStored(PAUSE_KEY, next);
-  }
-
   return (
-    <>
-      <div aria-hidden="true" className={`site-scene site-auth ${paused ? "site-paused" : ""} ${longPage ? "max-sm:hidden!" : ""}`}>
-        <svg ref={svg} />
-      </div>
-      {/* No button when motion is reduced: nothing moves then. */}
-      {paused !== null && (
-        <button type="button" onClick={toggle} aria-label={paused ? "Play background animation" : "Pause background animation"} className={`site-pause ${longPage ? "max-sm:hidden!" : ""}`}>
-          <Icon name={paused ? "play_arrow" : "pause"} />
-        </button>
-      )}
-    </>
+    <div aria-hidden="true" className={`site-scene site-auth ${longPage ? "max-sm:hidden!" : ""}`}>
+      <svg ref={svg} />
+    </div>
   );
 }
 

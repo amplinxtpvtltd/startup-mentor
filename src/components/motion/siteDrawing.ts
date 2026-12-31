@@ -19,7 +19,6 @@ export interface WizardFloors {
 export interface SiteHandle {
   /** Stops all work and empties the drawing. */
   destroy: () => void;
-  setPaused: (paused: boolean) => void;
 }
 
 /** One thing the crane can carry: a floor or the roof. `y` is the top edge where it belongs. */
@@ -36,7 +35,6 @@ const box = (x: number, y: number, w: number, h: number) => `M${x} ${y + h}V${y}
 
 export function drawSite(svg: SVGSVGElement, kind: SiteKind, floors?: WizardFloors): SiteHandle {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let paused = false;
   let destroyed = false;
 
   /** Creates one SVG element inside a parent. */
@@ -49,7 +47,7 @@ export function drawSite(svg: SVGSVGElement, kind: SiteKind, floors?: WizardFloo
   const line = (d: string, delay: number, soft = false) => add(svg, "path", { d, pathLength: 1, class: `site-line${soft ? " site-soft" : ""}`, style: `--d:${delay}s` });
 
   /**
-   * Runs draw(0..1) over `ms`. Time stands still while paused, and the browser stops it in a hidden tab.
+   * Runs draw(0..1) over `ms`. The browser stops it in a hidden tab.
    * After `destroy` the promise never settles, so the work that waits for it simply ends.
    */
   function tween(ms: number, draw: (p: number) => void = () => {}): Promise<void> {
@@ -58,10 +56,10 @@ export function drawSite(svg: SVGSVGElement, kind: SiteKind, floors?: WizardFloo
       let before = performance.now();
       const step = (now: number) => {
         if (destroyed) return;
-        if (!paused) done += Math.min(50, Math.max(0, now - before)); // the cap avoids a jump after a hidden tab
+        done += Math.min(50, Math.max(0, now - before)); // the cap avoids a jump after a hidden tab
         before = now;
         const p = Math.min(1, done / ms);
-        if (!paused) draw(smooth(p));
+        draw(smooth(p));
         if (p < 1) requestAnimationFrame(step);
         else resolve();
       };
@@ -213,9 +211,6 @@ export function drawSite(svg: SVGSVGElement, kind: SiteKind, floors?: WizardFloo
     destroy() {
       destroyed = true;
       svg.replaceChildren();
-    },
-    setPaused(value) {
-      paused = value;
     },
   };
 }
